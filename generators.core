@@ -69,9 +69,11 @@ CAPI=2:
 #                                              hjson rd_wait_state / wr_wait_state, hwtype reg only)
 # 2026-11-22  2.11.0   mrosiere regtool      : testbenches use apb_bfm_pkg of asylum:verification:uvvm
 #                                              (library asylum_uvvm), local copy removed
+# 2026-12-04  2.12.0   mrosiere regtool      : priority of a same cycle write (hjson priority sw / hw,
+#                                              csr_reg generic PRIORITY), scenario priority
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:generators:2.11.0
+name       : asylum:utils:generators:2.12.0
 description: A collection of useful generators
 
 #=========================================
