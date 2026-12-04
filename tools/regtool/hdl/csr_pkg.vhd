@@ -79,7 +79,8 @@ component csr_reg is
     INIT          : std_logic_vector;                   -- Reset
     MODEL         : string;                             -- "ro", "rw", "wo", "rw1c", "rw0c", "rw1s", "rw0s", "rsw1c", "rcw1s", "rsw0c"
     RD_WAIT_STATE : natural  := 0;                      -- Software read  : wait states (access of 1+RD_WAIT_STATE cycles)
-    WR_WAIT_STATE : natural  := 0                       -- Software write : wait states (access of 1+WR_WAIT_STATE cycles)
+    WR_WAIT_STATE : natural  := 0;                      -- Software write : wait states (access of 1+WR_WAIT_STATE cycles)
+    PRIORITY      : string   := "sw"                    -- Same cycle write : "sw" the software wins, "hw" the hardware wins ("rw", "rw1c", "rw0c")
                               
     ); 
 

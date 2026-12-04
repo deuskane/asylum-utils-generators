@@ -227,6 +227,35 @@ def check_wait(reg):
 
 #--------------------------------------------
 #--------------------------------------------
+def check_priority(reg):
+    """
+    Checks the priority of a same cycle write (priority : optional, "sw"
+    when absent, passed as PRIORITY to csr_reg when "hw"). With "hw" the
+    hardware write wins : swaccess rw (hw_wd replaces the value), rw1c or
+    rw0c (hw_wd is a mask of bits to set : a bit set in the cycle of a
+    software clear stays set).
+
+    :param reg: Dictionary of register.
+    :raises KeyError: If "hw" is set on a register that is not a csr_reg
+                      (hwtype reg), whose swaccess is not rw, rw1c or rw0c,
+                      or that the hardware does not write (hwaccess)
+    """
+
+    if reg.get('priority', 'sw') != 'hw':
+        return
+
+    if reg['hwtype'] != 'reg':
+        raise KeyError(f"Register {reg['name']}.priority : 'hw' is only supported by hwtype 'reg' (hwtype is '{reg['hwtype']}').")
+
+    swaccess = ['rw', 'rw1c', 'rw0c']
+    if reg['swaccess'] not in swaccess:
+        raise KeyError(f"Register {reg['name']}.priority : 'hw' needs swaccess in {swaccess} (swaccess is '{reg['swaccess']}').")
+
+    if not reg['hw2sw_we']:
+        raise KeyError(f"Register {reg['name']}.priority : 'hw' with hwaccess '{reg['hwaccess']}', the hardware does not write.")
+
+#--------------------------------------------
+#--------------------------------------------
 def check_enable(params,reg):
     """
     Checks Enable Register
@@ -407,6 +436,7 @@ def check_csr(csr, dump=False, source=None):
         check_alias    (csr,reg)
         check_access   (reg)
         check_wait     (reg)
+        check_priority (reg)
         check_enable   (csr['parameters'],reg)
 
         regmap = AddrMap()

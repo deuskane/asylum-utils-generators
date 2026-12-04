@@ -225,6 +225,34 @@ def test_module_wait_state_zero(make_csr, generate, language, value):
         assert text == generate(output, without)
 
 #--------------------------------------------
+@pytest.mark.parametrize("swaccess", ["rw", "rw1c", "rw0c"])
+def test_module_priority(make_csr, swaccess):
+    """priority hw : generic PRIORITY of csr_reg"""
+    _, mod = vhdl(make_csr(desc([reg(swaccess=swaccess, priority="hw")])))
+    assert re.search(rf',MODEL\s+=> "{swaccess}"\n\s+,PRIORITY\s+=> "hw"\n', mod)
+
+#--------------------------------------------
+@pytest.mark.parametrize("language", ["vhdl", "verilog", "systemverilog"])
+def test_module_priority_sw(make_csr, generate, language):
+    """priority sw : no generic, same package and module as without the key"""
+    outputs = [lambda csr, path: generate_hdl_package(csr, path, language),
+               lambda csr, path: generate_hdl_module (csr, path, language)]
+    without = make_csr(desc([reg("r0"), reg("r1", swaccess="rw1c")]))
+    with_sw = make_csr(desc([reg("r0", priority="sw"), reg("r1", swaccess="rw1c", priority="sw")]))
+    for output in outputs:
+        text = generate(output, with_sw)
+        assert "PRIORITY" not in text
+        assert text == generate(output, without)
+
+#--------------------------------------------
+@pytest.mark.parametrize("language", ["verilog", "systemverilog"])
+def test_module_priority_verilog(make_csr, generate, language):
+    """priority hw : parameter PRIORITY of csr_reg in Verilog"""
+    text = generate(lambda csr, path: generate_hdl_module(csr, path, language),
+                    make_csr(desc([reg(swaccess="rw1c", priority="hw")])))
+    assert re.search(r'\.PRIORITY\s*\(\s*"hw"\s*\)', text)
+
+#--------------------------------------------
 def test_module_alias_write(make_csr):
     _, mod = vhdl(make_csr(desc([reg("r0"), reg("r1", alias_write="r0")])))
     assert "r0_wcs <= '1' when (sig_waddr = TEST_R0) or (sig_waddr = TEST_R1) else" in mod

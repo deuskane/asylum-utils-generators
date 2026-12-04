@@ -18,6 +18,12 @@
 //  the cycle after it, during the access if WR_WAIT_STATE > 0) ; the read
 //  data and the read side effects are those of the last cycle (hw_sw_re_o
 //  the cycle after the access).
+//  Priority (PRIORITY) when the software and the hardware write in the same
+//  cycle : "sw" (default, as OpenTitan) the software write wins ; "hw"
+//  (MODEL "rw", "rw1c" or "rw0c" only) the hardware wins : "rw" takes
+//  hw_wd_i, "rw1c" / "rw0c" take hw_wd_i as a mask of bits to set (the
+//  hardware can only set) and a bit set in the cycle of a software clear
+//  stays set (no event lost, for the interrupt status registers).
 //-----------------------------------------------------------------------------
 // Copyright (c) 2026
 //-----------------------------------------------------------------------------
@@ -26,6 +32,7 @@
 // 2026-10-23  1.0      mrosiere Created
 // 2026-11-16  1.1      mrosiere Add RD_WAIT_STATE / WR_WAIT_STATE (thermometer
 //                               shift register per direction)
+// 2026-12-04  1.2      mrosiere Add PRIORITY ("sw" / "hw")
 //-----------------------------------------------------------------------------
 
 module csr_reg
@@ -34,6 +41,7 @@ module csr_reg
    ,parameter             MODEL         = "rw"          // "ro", "rw", "wo", "rw1c", "rw0c", "rw1s", "rw0s", "rsw1c", "rcw1s", "rsw0c"
    ,parameter             RD_WAIT_STATE = 0             // Software read  : wait states (access of 1+RD_WAIT_STATE cycles)
    ,parameter             WR_WAIT_STATE = 0             // Software write : wait states (access of 1+WR_WAIT_STATE cycles)
+   ,parameter             PRIORITY      = "sw"          // Same cycle write : "sw" the software wins, "hw" the hardware wins ("rw", "rw1c", "rw0c")
    )
   (
     // Clock & Reset
@@ -130,6 +138,11 @@ module csr_reg
       begin : gen_ro
         assign q_r_next = d_hw;
       end
+    else if (MODEL == "rw" && PRIORITY == "hw")
+      begin : gen_rw_hw
+        // Hardware priority : the hardware write wins
+        assign q_r_next = hw_we_i ? hw_wd_i : (wr_first ? sw_wd_i : q_r);
+      end
     else if (MODEL == "rw")
       begin : gen_rw
         assign q_r_next = wr_first ? sw_wd_i : d_hw;
@@ -140,9 +153,20 @@ module csr_reg
       begin : gen_wo
         assign q_r_next = wr_first ? sw_wd_i : d_hw;
       end
+    else if (MODEL == "rw1c" && PRIORITY == "hw")
+      begin : gen_rw1c_hw
+        // Hardware priority : hw_wd_i is a mask of bits to set, a set wins
+        // over the software clear of the same cycle
+        assign q_r_next = (q_r & (wr_first ? ~sw_wd_i : ONES)) | (hw_we_i ? hw_wd_i : ZEROS);
+      end
     else if (MODEL == "rw1c")
       begin : gen_rw1c
         assign q_r_next = d_hw & (wr_first ? ~sw_wd_i : ONES);
+      end
+    else if (MODEL == "rw0c" && PRIORITY == "hw")
+      begin : gen_rw0c_hw
+        // Hardware priority : as "rw1c" with a software clear by writing 0
+        assign q_r_next = (q_r & (wr_first ?  sw_wd_i : ONES)) | (hw_we_i ? hw_wd_i : ZEROS);
       end
     else if (MODEL == "rw0c")
       begin : gen_rw0c

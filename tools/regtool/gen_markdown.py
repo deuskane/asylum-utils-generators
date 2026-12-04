@@ -39,6 +39,14 @@ def generate_doc_markdown(csr, output_path):
                 file.write(f"Wait states: read {rd_wait}, write {wr_wait}\n")
                 file.write( "\n")
 
+            # Priority of a same cycle write, only if "hw"
+            if reg.get('priority', 'sw') == 'hw':
+                if reg['swaccess'] == 'rw':
+                    file.write( "Priority: hardware (a hardware write wins over a software write in the same cycle)\n")
+                else:
+                    file.write( "Priority: hardware (the hardware only sets bits; a bit set in the cycle of a software clear stays set)\n")
+                file.write( "\n")
+
             for field in reg['fields']:
                 file.write(f"### [{field['msb']}:{field['lsb']}] {field['name']}\n")
                 file.write(f"{field['desc']}\n")

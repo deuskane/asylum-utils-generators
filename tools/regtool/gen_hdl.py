@@ -426,6 +426,9 @@ def build_register(csr, reg):
         for generic, key in [("RD_WAIT_STATE", 'rd_wait_state'), ("WR_WAIT_STATE", 'wr_wait_state')]:
             if reg.get(key, 0) != 0:
                 generics.append((generic, parse_expr(reg[key])))
+        # Priority : only if "hw" ("sw" : default of csr_reg)
+        if reg.get('priority', 'sw') == 'hw':
+            generics.append(("PRIORITY", StrConst('hw')))
     if reg['hwtype'] in ['fifo']:
         generics += [(param, parse_expr(value)) for param, value in reg.get('params', {}).items()]
 

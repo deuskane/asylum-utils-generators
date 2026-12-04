@@ -107,6 +107,13 @@
             "type"              : ["integer","string"],
             "description"       : "Register Software Write Wait States (integer >= 0 or expression, default 0)"
           }              
+          # Priority of a same cycle write (hwtype reg only) : "sw" when
+          # absent (no default here : the key is not added to the registers)
+          "priority"            : {
+            "type"              : "string",
+            "description"       : "Register Write Priority : sw (default) the software write wins, hw the hardware write wins (swaccess rw, rw1c, rw0c ; rw1c / rw0c : the hardware data is a mask of bits to set)",
+            "enum"              : ["sw","hw"]
+          }              
 
           "fields"           : {
       

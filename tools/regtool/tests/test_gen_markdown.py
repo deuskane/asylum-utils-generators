@@ -29,6 +29,17 @@ def test_sections(make_csr, generate):
     assert "### [15:8] div\n"       in text
 
 #--------------------------------------------
+def test_priority(make_csr, generate):
+    """One line for the hardware priority, only for a register with priority hw"""
+    csr  = make_csr(desc([reg("r0", desc="Irq", swaccess="rw1c", priority="hw"),
+                          reg("r1", desc="Data", priority="hw"),
+                          reg("r2", desc="Soft", swaccess="rw1c", priority="sw")]))
+    text = generate(generate_doc_markdown, csr)
+    assert "## 0x0 r0\nIrq\n\nPriority: hardware (the hardware only sets bits; a bit set in the cycle of a software clear stays set)\n\n### [7:0] f\n" in text
+    assert "## 0x4 r1\nData\n\nPriority: hardware (a hardware write wins over a software write in the same cycle)\n\n### [7:0] f\n" in text
+    assert "## 0x8 r2\nSoft\n\n### [7:0] f\n" in text
+
+#--------------------------------------------
 def test_wait_state(make_csr, generate):
     """One line for the wait states, only for a register with wait states"""
     csr  = make_csr(desc([reg("r0", desc="Wait", rd_wait_state=2, wr_wait_state="NB_WAIT"),
