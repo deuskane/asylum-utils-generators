@@ -22,6 +22,7 @@ sim_regtool_sbi_ext                   : regtool testbench, interface sbi, extern
 sim_regtool_sbi_fifo_read             : regtool testbench, interface sbi, blocking read of an empty FIFO
 sim_regtool_sbi_fifo_write            : regtool testbench, interface sbi, blocking write of a full FIFO
 sim_regtool_sbi_hw_write              : regtool testbench, interface sbi, registers written by the hardware, rw1c
+sim_regtool_sbi_priority              : regtool testbench, interface sbi, same cycle software and hardware writes, priority sw / hw
 sim_regtool_sbi_reset                 : regtool testbench, interface sbi, reset values
 sim_regtool_sbi_unmapped              : regtool testbench, interface sbi, access to an unmapped address
 sim_regtool_sbi_wait_duration         : regtool testbench, interface sbi, wait states, duration of the accesses

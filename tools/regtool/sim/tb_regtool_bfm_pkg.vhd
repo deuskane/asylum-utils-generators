@@ -36,6 +36,7 @@
 --                               package per scenario), do_reset, hw_init
 -- 2026-11-22  3.1      mrosiere apb_bfm_pkg of asylum-verification-uvvm
 --                               (library asylum_uvvm)
+-- 2026-12-04  3.2      mrosiere Hardware pulse of the scenario priority
 -------------------------------------------------------------------------------
 
 
@@ -122,6 +123,14 @@ package tb_regtool_bfm_pkg is
   -----------------------------------------------------------------------------
   type t_tb_fifo_data is array (natural range <>) of std_logic_vector(16-1 downto 0);
 
+  -- Registers of the hardware pulse (scenario priority) : bit 0 set
+  -- (irq : value with bit 0 set, irqhw / irq0hw : mask), datahw <= x"A5"
+  constant C_PULSE_NONE      : natural := 0;
+  constant C_PULSE_IRQ       : natural := 1;
+  constant C_PULSE_IRQHW     : natural := 2;
+  constant C_PULSE_IRQ0HW    : natural := 3;
+  constant C_PULSE_DATAHW    : natural := 4;
+
   -- Driven by the scenario
   type t_tb_hw_ctrl is record
     status         : tbcsr_status_hw2sw_t;                -- Hardware write of status
@@ -133,6 +142,9 @@ package tb_regtool_bfm_pkg is
     rx_data        : t_tb_fifo_data(0 to 1);
     tx_pop         : boolean;                             -- Toggle : pop the tx FIFO from tx_delay cycles later
     tx_delay       : natural;
+    pulse          : boolean;                             -- Toggle : one cycle hardware write of the register pulse_reg,
+    pulse_reg      : natural;                             -- pulse_delay cycles later (C_PULSE_* : irq, irqhw, irq0hw, datahw)
+    pulse_delay    : natural;
   end record t_tb_hw_ctrl;
 
   constant C_TB_HW_CTRL_INIT : t_tb_hw_ctrl := (
@@ -144,7 +156,10 @@ package tb_regtool_bfm_pkg is
     rx_nb          => 0,
     rx_data        => (others => (others => '0')),
     tx_pop         => false,
-    tx_delay       => 0
+    tx_delay       => 0,
+    pulse          => false,
+    pulse_reg      => 0,
+    pulse_delay    => 0
     );
 
   -- Monitors of the hardware side : strobes counted at the rising edges,
@@ -168,6 +183,8 @@ package tb_regtool_bfm_pkg is
     rclr_re_cnt    : natural;
     nowait_we_cnt  : natural;
     nowait_re_cnt  : natural;
+    pulse_cyc      : unsigned(16-1 downto 0);             -- Cycle of the last hardware pulse
+    write_cyc      : unsigned(16-1 downto 0);             -- Cycle of the last software write of irq, irqhw, irq0hw, datahw
   end record t_tb_hw_mon;
 
   constant C_TB_HW_MON_INIT : t_tb_hw_mon := (
@@ -177,6 +194,8 @@ package tb_regtool_bfm_pkg is
     tx_pop_data1   => (others => 'U'),
     wwait_we_data  => (others => 'U'),
     rcount_re_cyc  => (others => 'U'),
+    pulse_cyc      => (others => 'U'),
+    write_cyc      => (others => 'U'),
     others         => 0
     );
 
@@ -263,7 +282,7 @@ package tb_regtool_bfm_pkg is
 
   -- Hardware side back to idle (before the reset of a scenario) : values
   -- written by the hardware and FIFO parameters at their initial value ; the
-  -- requests rx_push / tx_pop are toggles, left unchanged (a change would be
+  -- requests rx_push / tx_pop / pulse are toggles, left unchanged (a change would be
   -- a request)
   procedure hw_init(
     signal   hw_ctrl    : inout t_tb_hw_ctrl);
@@ -471,6 +490,8 @@ package body tb_regtool_bfm_pkg is
     hw_ctrl.rx_nb                       <= C_TB_HW_CTRL_INIT.rx_nb;
     hw_ctrl.rx_data                     <= C_TB_HW_CTRL_INIT.rx_data;
     hw_ctrl.tx_delay                    <= C_TB_HW_CTRL_INIT.tx_delay;
+    hw_ctrl.pulse_reg                   <= C_TB_HW_CTRL_INIT.pulse_reg;
+    hw_ctrl.pulse_delay                 <= C_TB_HW_CTRL_INIT.pulse_delay;
   end procedure hw_init;
 
   -----------------------------------------------------------------------------

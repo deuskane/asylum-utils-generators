@@ -30,6 +30,9 @@
 --                               hardware side and monitors only
 -- 2026-11-20  2.1      mrosiere arst_b_i : reset of the monitors, of the tx
 --                               pop and of the watchdog (TESTS_LIST)
+-- 2026-12-04  2.2      mrosiere Hardware pulse of the scenario priority
+--                               (irq, irqhw, irq0hw, datahw), cycles of the
+--                               pulse and of the software write
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -62,6 +65,7 @@ architecture sim of tb_regtool_hw is
   signal   hw2sw         : tbcsr_hw2sw_t;
   signal   mon           : t_tb_hw_mon           := C_TB_HW_MON_INIT;
   signal   cycle_cnt     : unsigned(16-1 downto 0) := (others => '0'); -- Free running cycle counter
+  signal   pulse         : natural := C_PULSE_NONE;                       -- Register of the hardware pulse (during one cycle)
 
 begin  -- architecture sim
 
@@ -151,6 +155,19 @@ begin  -- architecture sim
       then
         mon.nowait_re_cnt <= mon.nowait_re_cnt + 1;
       end if;
+      -- Cycle of the hardware pulse ; cycle of the software write (the
+      -- strobe sw2hw.<reg>.we comes the cycle after it)
+      if pulse /= C_PULSE_NONE
+      then
+        mon.pulse_cyc     <= cycle_cnt;
+      end if;
+      if ((sw2hw_i.irq.we    = '1') or
+          (sw2hw_i.irqhw.we  = '1') or
+          (sw2hw_i.irq0hw.we = '1') or
+          (sw2hw_i.datahw.we = '1'))
+      then
+        mon.write_cyc     <= cycle_cnt - 1;
+      end if;
     end if;
   end process p_monitor;
 
@@ -160,7 +177,33 @@ begin  -- architecture sim
   -- Registers written by the scenario
   -----------------------------------------------------------------------------
   hw2sw.status <= ctrl_i.status;
-  hw2sw.irq    <= ctrl_i.irq;
+  -----------------------------------------------------------------------------
+  -- Hardware pulse (scenario priority) : one cycle write, ctrl_i.pulse_delay
+  -- rising edges after the request ; irq is written as an interrupt
+  -- controller with software priority does (the value, bit 0 set), the
+  -- registers with hardware priority take a mask of bits to set
+  -----------------------------------------------------------------------------
+  p_pulse : process is
+  begin
+    loop
+      wait on ctrl_i.pulse;
+      for i in 1 to ctrl_i.pulse_delay loop
+        wait until rising_edge(clk_i);
+      end loop;
+      pulse <= ctrl_i.pulse_reg;
+      wait until rising_edge(clk_i);
+      pulse <= C_PULSE_NONE;
+    end loop;
+  end process p_pulse;
+
+  hw2sw.irq    <= tbcsr_irq_hw2sw_t'(we => '1', flags => sw2hw_i.irq.flags or "0001") when pulse = C_PULSE_IRQ else
+                  ctrl_i.irq;
+  hw2sw.irqhw.we     <= '1' when pulse = C_PULSE_IRQHW  else '0';
+  hw2sw.irqhw.flags  <= "0001";
+  hw2sw.irq0hw.we    <= '1' when pulse = C_PULSE_IRQ0HW else '0';
+  hw2sw.irq0hw.flags <= "0001";
+  hw2sw.datahw.we    <= '1' when pulse = C_PULSE_DATAHW else '0';
+  hw2sw.datahw.data  <= x"A5";
   hw2sw.ext    <= ctrl_i.ext;
 
   -----------------------------------------------------------------------------

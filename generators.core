@@ -279,6 +279,7 @@ filesets:
       - tools/regtool/sim/tb_regtool_wait_read_pkg.vhd
       - tools/regtool/sim/tb_regtool_wait_read_clear_pkg.vhd
       - tools/regtool/sim/tb_regtool_wait_none_pkg.vhd
+      - tools/regtool/sim/tb_regtool_priority_pkg.vhd
       - tools/regtool/sim/tb_regtool_tests_pkg.vhd
     file_type    : vhdlSource-2008
     logical_name : asylum
@@ -885,6 +886,14 @@ targets:
       - TESTS_LIST=wait_none
 
   #---------------------------------------
+  sim_regtool_sbi_priority:
+  #---------------------------------------
+    << : *sim_regtool_sbi
+    description     : regtool testbench, interface sbi, same cycle software and hardware writes, priority sw / hw
+    parameters      :
+      - TESTS_LIST=priority
+
+  #---------------------------------------
   sim_regtool_mem:
   #---------------------------------------
     << : *sim
@@ -897,7 +906,7 @@ targets:
       - gen_csr_tb_mem
     toplevel        : asylum.tb_regtool_mem
     parameters      :
-      - TESTS_LIST=reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none
+      - TESTS_LIST=reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none,priority
     tools :
       ghdl :
         analyze_options : ["-frelaxed"]
@@ -915,7 +924,7 @@ targets:
       - gen_csr_tb_pbi
     toplevel        : asylum.tb_regtool_pbi
     parameters      :
-      - TESTS_LIST=reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none
+      - TESTS_LIST=reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none,priority
     tools :
       ghdl :
         analyze_options : ["-frelaxed"]
@@ -933,7 +942,7 @@ targets:
       - gen_csr_tb_apb
     toplevel        : asylum.tb_regtool_apb
     parameters      :
-      - TESTS_LIST=reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none
+      - TESTS_LIST=reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none,priority
     tools :
       ghdl :
         analyze_options : ["-frelaxed"]
@@ -951,7 +960,7 @@ targets:
       - gen_csr_tb_axi4lite
     toplevel        : asylum.tb_regtool_axi4lite
     parameters      :
-      - TESTS_LIST=reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none
+      - TESTS_LIST=reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none,priority
     tools :
       ghdl :
         analyze_options : ["-frelaxed"]
