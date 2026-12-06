@@ -17,6 +17,12 @@
 --  the cycle after it, during the access if WR_WAIT_STATE > 0) ; the read
 --  data and the read side effects are those of the last cycle (hw_sw_re_o
 --  the cycle after the access).
+--  Priority (PRIORITY) when the software and the hardware write in the same
+--  cycle : "sw" (default, as OpenTitan) the software write wins ; "hw"
+--  (MODEL "rw", "rw1c" or "rw0c" only) the hardware wins : "rw" takes
+--  hw_wd_i, "rw1c" / "rw0c" take hw_wd_i as a mask of bits to set (the
+--  hardware can only set) and a bit set in the cycle of a software clear
+--  stays set (no event lost, for the interrupt status registers).
 -------------------------------------------------------------------------------
 -- Copyright (c) 2017 
 -------------------------------------------------------------------------------
@@ -27,6 +33,7 @@
 --                               software read data masked by regtool)
 -- 2026-11-16  1.2      mrosiere Add RD_WAIT_STATE / WR_WAIT_STATE (thermometer
 --                               shift register per direction)
+-- 2026-12-04  1.3      mrosiere Add PRIORITY ("sw" / "hw")
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -40,7 +47,8 @@ entity csr_reg is
     INIT          : std_logic_vector;                   -- Reset
     MODEL         : string;                             -- "ro", "rw", "wo", "rw1c", "rw0c", "rw1s", "rw0s", "rsw1c", "rcw1s", "rsw0c"
     RD_WAIT_STATE : natural  := 0;                      -- Software read  : wait states (access of 1+RD_WAIT_STATE cycles)
-    WR_WAIT_STATE : natural  := 0                       -- Software write : wait states (access of 1+WR_WAIT_STATE cycles)
+    WR_WAIT_STATE : natural  := 0;                      -- Software write : wait states (access of 1+WR_WAIT_STATE cycles)
+    PRIORITY      : string   := "sw"                    -- Same cycle write : "sw" the software wins, "hw" the hardware wins ("rw", "rw1c", "rw0c")
                               
     ); 
 
@@ -77,6 +85,10 @@ architecture rtl of csr_reg is
   signal rd_last   : std_logic;                         -- Software read , last  cycle of the access
   
 begin  -- architecture rtl
+
+  assert PRIORITY = "sw" or (PRIORITY = "hw" and (MODEL = "rw" or MODEL = "rw1c" or MODEL = "rw0c"))
+    report "csr_reg : PRIORITY must be sw, or hw with the MODEL rw, rw1c or rw0c"
+    severity failure;
 
   -- Wait states : the bus holds sw_we_i / sw_re_i while busy = '1'.
   -- One thermometer shift register per direction : bit i = '1' when the
@@ -143,12 +155,20 @@ begin  -- architecture rtl
                 q_r;
   end generate gen_ro;
 
-  gen_rw: if MODEL="rw" 
+  gen_rw: if MODEL="rw" and PRIORITY="sw"
   generate
     q_r_next <= sw_wd_i         when wr_first = '1' else
                 hw_wd_i         when hw_we_i  = '1' else
                 q_r;
   end generate gen_rw;
+
+  -- Hardware priority : the hardware write wins
+  gen_rw_hw: if MODEL="rw" and PRIORITY="hw"
+  generate
+    q_r_next <= hw_wd_i         when hw_we_i  = '1' else
+                sw_wd_i         when wr_first = '1' else
+                q_r;
+  end generate gen_rw_hw;
 
   -- Write only : the register stores the software writes like "rw";
   -- regtool does not connect sw_rd_o to the read data bus (reads return 0)
@@ -159,7 +179,7 @@ begin  -- architecture rtl
                 q_r;
   end generate gen_wo;
 
-  gen_rw1c: if MODEL="rw1c" 
+  gen_rw1c: if MODEL="rw1c" and PRIORITY="sw"
   generate
     d_hw     <= hw_wd_i         when hw_we_i = '1' else
                 q_r;
@@ -169,7 +189,19 @@ begin  -- architecture rtl
     q_r_next <= d_hw and d_sw;
   end generate gen_rw1c;
 
-  gen_rw0c: if MODEL="rw0c" 
+  -- Hardware priority : hw_wd_i is a mask of bits to set, a set wins over
+  -- the software clear of the same cycle
+  gen_rw1c_hw: if MODEL="rw1c" and PRIORITY="hw"
+  generate
+    d_hw     <= hw_wd_i         when hw_we_i = '1' else
+                (others => '0');
+    d_sw     <= not sw_wd_i     when wr_first = '1' else
+                (others => '1');
+    
+    q_r_next <= (q_r and d_sw) or d_hw;
+  end generate gen_rw1c_hw;
+
+  gen_rw0c: if MODEL="rw0c" and PRIORITY="sw"
   generate
     d_hw     <= hw_wd_i         when hw_we_i = '1' else
                 q_r;
@@ -178,6 +210,17 @@ begin  -- architecture rtl
     
     q_r_next <= d_hw and d_sw;
   end generate gen_rw0c;
+
+  -- Hardware priority : as "rw1c" with a software clear by writing 0
+  gen_rw0c_hw: if MODEL="rw0c" and PRIORITY="hw"
+  generate
+    d_hw     <= hw_wd_i         when hw_we_i = '1' else
+                (others => '0');
+    d_sw     <= sw_wd_i         when wr_first = '1' else
+                (others => '1');
+    
+    q_r_next <= (q_r and d_sw) or d_hw;
+  end generate gen_rw0c_hw;
 
   gen_rw1s: if MODEL="rw1s" 
   generate

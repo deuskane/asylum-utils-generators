@@ -28,6 +28,7 @@
 // 2026-10-23  1.0      mrosiere Created
 // 2026-10-24  1.1      mrosiere SystemVerilog CSR (TB_SV)
 // 2026-11-16  1.2      mrosiere Wait state scenarios
+// 2026-12-04  1.3      mrosiere Scenario priority (irqhw, irq0hw, datahw)
 //-----------------------------------------------------------------------------
 
 `timescale 1ns/1ps
@@ -54,6 +55,20 @@ module tb_regtool;
   localparam ADDR_RCOUNT   = 8'h24;
   localparam ADDR_RCLR     = 8'h28;
   localparam ADDR_NOWAIT   = 8'h2C;
+  localparam ADDR_IRQHW    = 8'h30;
+  localparam ADDR_IRQ0HW   = 8'h34;
+  localparam ADDR_DATAHW   = 8'h38;
+
+  // Scenario priority : hardware pulse from 0 to PRIO_DELAY_MAX cycles after
+  // the request, software access PRIO_WRITE_DELAY cycles after it (pulses
+  // before, in the cycle of and after the software write)
+  localparam PRIO_DELAY_MAX   = 15;
+  localparam PRIO_WRITE_DELAY = 3;
+  localparam PULSE_NONE     = 0;
+  localparam PULSE_IRQ      = 1;
+  localparam PULSE_IRQHW    = 2;
+  localparam PULSE_IRQ0HW   = 3;
+  localparam PULSE_DATAHW   = 4;
 
   // Wait states of tbcsr.hjson
   localparam WWAIT_WR_WAIT  = 2;
@@ -157,6 +172,20 @@ module tb_regtool;
   wire          sw2hw_nowait_re;
   wire          sw2hw_nowait_we;
   wire [7:0]    sw2hw_nowait_data;
+  // Priority registers : one cycle hardware write (pulse)
+  reg  [2:0]    pulse              = PULSE_NONE;
+  wire          sw2hw_irqhw_re;
+  wire          sw2hw_irqhw_we;
+  wire          hw2sw_irqhw_we     = (pulse == PULSE_IRQHW);
+  wire [3:0]    hw2sw_irqhw_flags  = 4'h1;
+  wire          sw2hw_irq0hw_re;
+  wire          sw2hw_irq0hw_we;
+  wire          hw2sw_irq0hw_we    = (pulse == PULSE_IRQ0HW);
+  wire [3:0]    hw2sw_irq0hw_flags = 4'h1;
+  wire          sw2hw_datahw_re;
+  wire          sw2hw_datahw_we;
+  wire          hw2sw_datahw_we    = (pulse == PULSE_DATAHW);
+  wire [7:0]    hw2sw_datahw_data  = 8'hA5;
 
 `ifdef TB_SV
   // SystemVerilog CSR : hardware side in the structs of tbcsr_csr_pkg
@@ -194,6 +223,12 @@ module tb_regtool;
   assign sw2hw_nowait_re        = sw2hw.nowait.re;
   assign sw2hw_nowait_we        = sw2hw.nowait.we;
   assign sw2hw_nowait_data      = sw2hw.nowait.data;
+  assign sw2hw_irqhw_re         = sw2hw.irqhw.re;
+  assign sw2hw_irqhw_we         = sw2hw.irqhw.we;
+  assign sw2hw_irq0hw_re        = sw2hw.irq0hw.re;
+  assign sw2hw_irq0hw_we        = sw2hw.irq0hw.we;
+  assign sw2hw_datahw_re        = sw2hw.datahw.re;
+  assign sw2hw_datahw_we        = sw2hw.datahw.we;
 
   assign hw2sw.status.we        = hw2sw_status_we;
   assign hw2sw.status.busy      = hw2sw_status_busy;
@@ -209,6 +244,12 @@ module tb_regtool;
   assign hw2sw.wwait.data       = hw2sw_wwait_data;
   assign hw2sw.rcount.we        = hw2sw_rcount_we;
   assign hw2sw.rcount.data      = hw2sw_rcount_data;
+  assign hw2sw.irqhw.we         = hw2sw_irqhw_we;
+  assign hw2sw.irqhw.flags      = hw2sw_irqhw_flags;
+  assign hw2sw.irq0hw.we        = hw2sw_irq0hw_we;
+  assign hw2sw.irq0hw.flags     = hw2sw_irq0hw_flags;
+  assign hw2sw.datahw.we        = hw2sw_datahw_we;
+  assign hw2sw.datahw.data      = hw2sw_datahw_data;
 
 `define TB_CSR_PORTS \
     .clk_i                  (clk),                  \
@@ -263,7 +304,19 @@ module tb_regtool;
     .sw2hw_rclr_flags_o     (sw2hw_rclr_flags),     \
     .sw2hw_nowait_re_o      (sw2hw_nowait_re),      \
     .sw2hw_nowait_we_o      (sw2hw_nowait_we),      \
-    .sw2hw_nowait_data_o    (sw2hw_nowait_data)
+    .sw2hw_nowait_data_o    (sw2hw_nowait_data),    \
+    .sw2hw_irqhw_re_o       (sw2hw_irqhw_re),       \
+    .sw2hw_irqhw_we_o       (sw2hw_irqhw_we),       \
+    .hw2sw_irqhw_we_i       (hw2sw_irqhw_we),       \
+    .hw2sw_irqhw_flags_i    (hw2sw_irqhw_flags),    \
+    .sw2hw_irq0hw_re_o      (sw2hw_irq0hw_re),      \
+    .sw2hw_irq0hw_we_o      (sw2hw_irq0hw_we),      \
+    .hw2sw_irq0hw_we_i      (hw2sw_irq0hw_we),      \
+    .hw2sw_irq0hw_flags_i   (hw2sw_irq0hw_flags),   \
+    .sw2hw_datahw_re_o      (sw2hw_datahw_re),      \
+    .sw2hw_datahw_we_o      (sw2hw_datahw_we),      \
+    .hw2sw_datahw_we_i      (hw2sw_datahw_we),      \
+    .hw2sw_datahw_data_i    (hw2sw_datahw_data)
 `endif
 
   //---------------------------------------------------------------------------
@@ -554,6 +607,9 @@ module tb_regtool;
   integer      rclr_re_cnt   = 0;
   integer      nowait_we_cnt = 0;
   integer      nowait_re_cnt = 0;
+  // Priority registers
+  reg [15:0]   pulse_cyc     = 16'h0;                 // cycle_cnt of the last hardware pulse
+  reg [15:0]   write_cyc     = 16'h0;                 // cycle_cnt of the last software write of irq, irqhw, irq0hw, datahw
 
   always @(posedge clk)
     begin
@@ -591,6 +647,11 @@ module tb_regtool;
       if (sw2hw_rclr_re)   rclr_re_cnt   <= rclr_re_cnt   + 1;
       if (sw2hw_nowait_we) nowait_we_cnt <= nowait_we_cnt + 1;
       if (sw2hw_nowait_re) nowait_re_cnt <= nowait_re_cnt + 1;
+      // Priority registers : cycle of the pulse ; cycle of the software
+      // write (the strobe sw2hw_<reg>_we comes the cycle after it)
+      if (pulse != PULSE_NONE) pulse_cyc <= cycle_cnt;
+      if (sw2hw_irq_we || sw2hw_irqhw_we || sw2hw_irq0hw_we || sw2hw_datahw_we)
+        write_cyc <= cycle_cnt - 16'd1;
     end
 
   //---------------------------------------------------------------------------
@@ -644,6 +705,73 @@ module tb_regtool;
           hw2sw_tx_ready <= 1'b1;
         end
     end
+
+  //---------------------------------------------------------------------------
+  // Scenario priority : one cycle hardware write of register r, delay rising
+  // edges later ; irq (priority sw) is written as an interrupt controller
+  // does (the value : bit 0 set, the register is 0 before), the registers
+  // with priority hw take a mask of bits to set
+  //---------------------------------------------------------------------------
+  task pulse_hw;
+    input integer r;
+    input integer delay;
+    begin
+      repeat (delay) @(posedge clk);
+      pulse <= r;
+      if (r == PULSE_IRQ)
+        begin
+          hw2sw_irq_we    <= 1'b1;
+          hw2sw_irq_flags <= 4'h1;
+        end
+      @(posedge clk);
+      pulse           <= PULSE_NONE;
+      hw2sw_irq_we    <= 1'b0;
+    end
+  endtask
+
+  // Sweep of the pulse around the software write of d ; value read back
+  // e_before, e_same or e_after ; d_clean clears the register after a check
+  integer      n_before;
+  integer      n_same;
+  integer      n_after;
+  integer      delay;
+  reg [15:0]   order;
+
+  task sweep;
+    input integer    r;
+    input [7:0]      a;
+    input [DW-1:0]   d;
+    input [DW-1:0]   e_before;
+    input [DW-1:0]   e_same;
+    input [DW-1:0]   e_after;
+    input [DW-1:0]   d_clean;
+    input [8*48-1:0] msg;
+    begin
+      n_before = 0;
+      n_same   = 0;
+      n_after  = 0;
+      for (delay = 0; delay <= PRIO_DELAY_MAX; delay = delay + 1)
+        begin
+          fork
+            begin
+              repeat (PRIO_WRITE_DELAY) @(posedge clk);
+              sw_write(a, d);
+            end
+            pulse_hw(r, delay);
+          join
+          repeat (2) @(posedge clk);
+          order = pulse_cyc - write_cyc;
+          if      (order == 16'd0) begin n_same   = n_same   + 1; sw_check(a, e_same  , msg); end
+          else if (order[15])      begin n_before = n_before + 1; sw_check(a, e_before, msg); end
+          else                     begin n_after  = n_after  + 1; sw_check(a, e_after , msg); end
+          sw_write(a, d_clean);
+        end
+      $display("[TESTBENCH] %0s : pulse before %0d, same cycle %0d, after %0d", msg, n_before, n_same, n_after);
+      check(n_before > 0, "priority : a pulse before the write");
+      check(n_same   > 0, "priority : a pulse in the cycle of the write");
+      check(n_after  > 0, "priority : a pulse after the write");
+    end
+  endtask
 
   //---------------------------------------------------------------------------
   // Watchdog
@@ -961,6 +1089,21 @@ module tb_regtool;
           repeat (2) @(posedge clk);
           check(nowait_we_cnt == 1 && nowait_re_cnt == 1, "one nowait strobe per access");
           check_equal(sw2hw_nowait_data, 8'hA5, "sw2hw nowait.data");
+        end
+
+      //-----------------------------------------------------------------------
+      else if (TEST == "priority")
+        begin
+          // Software write and one cycle hardware write of the same
+          // register, the hardware pulse swept around the software write
+          sw_check(ADDR_IRQHW , 32'h0000_0000, "irqhw reset value");
+          sw_check(ADDR_IRQ0HW, 32'h0000_0000, "irq0hw reset value");
+          sw_check(ADDR_DATAHW, 32'h0000_0000, "datahw reset value");
+          //    reg           addr         write          before         same           after          clean
+          sweep(PULSE_IRQ   , ADDR_IRQ   , 32'h0000_0001, 32'h0000_0000, 32'h0000_0000, 32'h0000_0001, 32'h0000_000F, "irq (rw1c, priority sw)");
+          sweep(PULSE_IRQHW , ADDR_IRQHW , 32'h0000_0001, 32'h0000_0000, 32'h0000_0001, 32'h0000_0001, 32'h0000_000F, "irqhw (rw1c, priority hw)");
+          sweep(PULSE_IRQ0HW, ADDR_IRQ0HW, 32'hFFFF_FFFE, 32'h0000_0000, 32'h0000_0001, 32'h0000_0001, 32'h0000_0000, "irq0hw (rw0c, priority hw)");
+          sweep(PULSE_DATAHW, ADDR_DATAHW, 32'h0000_005A, 32'h0000_005A, 32'h0000_00A5, 32'h0000_00A5, 32'h0000_0000, "datahw (rw, priority hw)");
         end
 
       //-----------------------------------------------------------------------

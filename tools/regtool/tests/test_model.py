@@ -295,6 +295,50 @@ def test_wait_state_schema_error(make_csr, value):
         make_csr(desc([reg(rd_wait_state=value)]))
 
 #============================================
+# Priority
+#============================================
+
+#--------------------------------------------
+def test_priority_default(make_csr):
+    """No key : software priority, the key is not added (dumps unchanged)"""
+    r = make_csr(desc([reg()]))['registers'][0]
+    assert 'priority' not in r
+
+#--------------------------------------------
+@pytest.mark.parametrize("priority", ["sw", "hw"])
+@pytest.mark.parametrize("swaccess", ["rw", "rw1c", "rw0c"])
+def test_priority(make_csr, priority, swaccess):
+    r = make_csr(desc([reg(swaccess=swaccess, priority=priority)]))['registers'][0]
+    assert r['priority'] == priority
+
+#--------------------------------------------
+@pytest.mark.parametrize("swaccess", ["ro", "wo", "rw1s", "rw0s", "rsw1c", "rcw1s", "rsw0c"])
+def test_priority_swaccess_error(make_csr, swaccess):
+    """hw : only rw, rw1c, rw0c ; sw is accepted with any swaccess"""
+    make_csr(desc([reg(swaccess=swaccess, priority="sw")]))
+    with pytest.raises(KeyError, match=rf"Register r1\.priority .*swaccess is '{swaccess}'"):
+        make_csr(desc([reg("r0"), reg("r1", swaccess=swaccess, priority="hw")]))
+
+#--------------------------------------------
+@pytest.mark.parametrize("hwtype", ["ext", "fifo"])
+def test_priority_hwtype_error(make_csr, hwtype):
+    with pytest.raises(KeyError, match=rf"Register r1\.priority .*hwtype is '{hwtype}'"):
+        make_csr(desc([reg("r0"), reg("r1", hwtype=hwtype, priority="hw")]))
+
+#--------------------------------------------
+@pytest.mark.parametrize("hwaccess", ["ro", "none"])
+def test_priority_hwaccess_error(make_csr, hwaccess):
+    """hw : the hardware must write the register"""
+    with pytest.raises(KeyError, match=rf"Register r1\.priority .*hwaccess '{hwaccess}'"):
+        make_csr(desc([reg("r0"), reg("r1", swaccess="rw1c", hwaccess=hwaccess, priority="hw")]))
+
+#--------------------------------------------
+@pytest.mark.parametrize("value", ["HW", "both", 1, True, None])
+def test_priority_schema_error(make_csr, value):
+    with pytest.raises(jsonschema.exceptions.ValidationError):
+        make_csr(desc([reg(priority=value)]))
+
+#============================================
 # Fields
 #============================================
 

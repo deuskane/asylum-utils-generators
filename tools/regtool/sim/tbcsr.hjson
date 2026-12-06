@@ -129,6 +129,39 @@
             fields: [
                 { name: "data" , bits: "7:0" , desc: "Data" }
             ]
+        },
+        {
+            name       : "irqhw",
+            address    : "x30",
+            desc       : "Flags set by the hardware (mask), cleared by writing 1, hardware priority",
+            swaccess   : "rw1c",
+            hwaccess   : "wo",
+            priority   : "hw",
+            fields: [
+                { name: "flags", bits: "3:0" , desc: "Flags" }
+            ]
+        },
+        {
+            name       : "irq0hw",
+            address    : "x34",
+            desc       : "Flags set by the hardware (mask), cleared by writing 0, hardware priority",
+            swaccess   : "rw0c",
+            hwaccess   : "wo",
+            priority   : "hw",
+            fields: [
+                { name: "flags", bits: "3:0" , desc: "Flags" }
+            ]
+        },
+        {
+            name       : "datahw",
+            address    : "x38",
+            desc       : "Read / write register written by the hardware, hardware priority",
+            swaccess   : "rw",
+            hwaccess   : "wo",
+            priority   : "hw",
+            fields: [
+                { name: "data" , bits: "7:0" , desc: "Data" }
+            ]
         }
     ]
 }

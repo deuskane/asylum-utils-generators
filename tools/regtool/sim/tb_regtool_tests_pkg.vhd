@@ -34,6 +34,7 @@
 -- Revisions  :
 -- Date        Version  Author   Description
 -- 2026-11-20  1.0      mrosiere Created (split of tb_regtool_pkg)
+-- 2026-12-04  1.1      mrosiere Scenario priority
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -50,7 +51,7 @@ use     asylum.tb_regtool_bfm_pkg.all;
 package tb_regtool_tests_pkg is
 
   -- Names of the scenarios (valid items of TESTS_LIST)
-  constant C_TESTS : string := "reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none";
+  constant C_TESTS : string := "reset,write_read,hw_write,ext,fifo_read,fifo_write,unmapped,wait_duration,wait_write,wait_read,wait_read_clear,wait_none,priority";
 
   -- Run the scenario name
   procedure run_test
@@ -113,6 +114,9 @@ package body tb_regtool_tests_pkg is
     elsif string_eq(name, "wait_none")
     then
       asylum.tb_regtool_wait_none_pkg.run(clk, bus_if, config, sw2hw, hw_ctrl, hw_mon);
+    elsif string_eq(name, "priority")
+    then
+      asylum.tb_regtool_priority_pkg.run(clk, bus_if, config, sw2hw, hw_ctrl, hw_mon);
     else
       alert(TB_ERROR, "Unknown test " & name, C_REGTOOL_SCOPE);
     end if;
