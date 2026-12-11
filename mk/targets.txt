@@ -1,3 +1,4 @@
+_sim_regtool_sbi                      : regtool testbench, interface sbi - build only (elaboration, no check), leading _ keeps it out of the CI and of nonreg_sim (scenarios of TESTS_LIST)
 default                               : Default Target
 lint_ghdl                             : Lint with GHDL (-Wall analysis of the building blocks, the bridges and the wrappers, elaboration of csr_wrapper)
 lint_ghdl_synth_apb2mem               : Synthesis check of apb2mem, 8-bit address, 32-bit data
@@ -17,7 +18,6 @@ sim_regtool_axi4lite                  : regtool testbench, interface axi4lite, e
 sim_regtool_example1                  : Generate the CSR of regtool example1, analyze and elaborate them with GHDL
 sim_regtool_mem                       : regtool testbench, interface mem, every scenario
 sim_regtool_pbi                       : regtool testbench, interface pbi, every scenario
-sim_regtool_sbi                       : regtool testbench, interface sbi - build only (scenarios of TESTS_LIST)
 sim_regtool_sbi_ext                   : regtool testbench, interface sbi, external register
 sim_regtool_sbi_fifo_read             : regtool testbench, interface sbi, blocking read of an empty FIFO
 sim_regtool_sbi_fifo_write            : regtool testbench, interface sbi, blocking write of a full FIFO
