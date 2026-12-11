@@ -668,7 +668,7 @@ Validation with 45 mutants of the VHDL building blocks (`csr_reg`: reset value, 
 |--------|----------|-------------|
 | `default` | *(none)* | `deps` fileset only (depends on `asylum:component:fifo` and `asylum:utils:ghdl_synth`); not meant to be run |
 | `sim_regtool_example1` | `asylum.example1_registers` | Generates the CSR of example1, analyzes and elaborates it with GHDL |
-| `sim_regtool_sbi` | `asylum.tb_regtool_sbi` | Reference configuration (`sbi`, the bus of the Asylum IPs): build and elaboration only (`TESTS_LIST` empty), any scenario at run time (see [How to Run](#how-to-run)) |
+| `_sim_regtool_sbi` | `asylum.tb_regtool_sbi` | Reference configuration (`sbi`, the bus of the Asylum IPs): build and elaboration only (`TESTS_LIST` empty, no check), any scenario at run time (see [How to Run](#how-to-run)) |
 | `sim_regtool_sbi_<scenario>` | `asylum.tb_regtool_sbi` | 12 targets, one per scenario of the table above except `axi_concurrent` (`TESTS_LIST=<scenario>`) |
 | `sim_regtool_mem`, `sim_regtool_pbi`, `sim_regtool_apb`, `sim_regtool_axi4lite` | `asylum.tb_regtool_<interface>` | Every scenario, in one simulation |
 | `lint_ghdl` | `asylum.csr_wrapper` | Lint: GHDL `-Wall` analysis of the regtool building blocks (`csr_pkg`, `csr_reg`, `csr_ext`, `csr_fifo`), of the bridges (`sbi2mem`, `pbi2mem`, `apb2mem`, `axi4lite2mem`) and of the wrappers of `syn/`, elaboration (empty simulation) of `csr_wrapper` (one `csr_reg` per software access model, wait states `RD_WAIT_STATE` / `WR_WAIT_STATE`, `csr_ext`, `csr_fifo`, flat ports) |
@@ -683,7 +683,7 @@ Validation with 45 mutants of the VHDL building blocks (`csr_reg`: reset value, 
 | `lint_ghdl_synth_init_a5` | `asylum.csr_wrapper` | Every block, every access model: `INIT=10100101` |
 | `syn_<block>_<config>` | as `lint_ghdl_synth_<block>_<config>` | Synthesis (Artix-7, sky130) of each `lint_ghdl_synth_*` configuration of one block (not of `csr_wrapper`), see [Resources](#resources) |
 
-The CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs one job per `sim_*`, `lint_*` and `syn_*` target (`make ci_generate`), the badges job and the job `regtool_pytest`.
+The CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs one job per `sim_*`, `lint_*` and `syn_*` target (`make ci_generate`), the badges job and the job `regtool_pytest`. Build-only targets start with `_`: they are not in the CI nor in `make nonreg_sim`, run them with `make _sim_<name>`.
 
 To add a configuration, add a target with its `parameters` (the generics are declared in the `parameters` section of `generators.core`).
 
@@ -701,9 +701,9 @@ make nonreg_sim                               # every sim_* target (nonreg_lint,
 The scenarios are a generic set at run time: compile the testbench of an interface once, then run any list of scenarios without recompiling (the run step only analyses the files that changed):
 
 ```bash
-make sim_regtool_sbi                          # compiled in build/asylum_utils_generators_2.12.0/sim_regtool_sbi-ghdl, no scenario
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_regtool_sbi asylum:utils:generators:2.12.0 --TESTS_LIST=wait_read,reset
-make -C build/asylum_utils_generators_2.12.0/sim_regtool_sbi-ghdl run EXTRA_OPTIONS=-gTESTS_LIST=wait_read   # same, in the build directory
+make _sim_regtool_sbi                         # compiled in build/asylum_utils_generators_2.12.0/_sim_regtool_sbi-ghdl, no scenario
+fusesoc --cores-root . run --build-root build --no-export --run --target _sim_regtool_sbi asylum:utils:generators:2.12.0 --TESTS_LIST=wait_read,reset
+make -C build/asylum_utils_generators_2.12.0/_sim_regtool_sbi-ghdl run EXTRA_OPTIONS=-gTESTS_LIST=wait_read   # same, in the build directory
 ```
 
 Lint of the regtool building blocks, from this repository:
