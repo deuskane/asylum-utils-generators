@@ -40,6 +40,8 @@
 #                               tristate pad is counted
 # 2026-11-27  1.3      mrosiere Memories written on two clocks (true dual-port
 #                               RAM) : PRIORITY_MASK of the write ports cleared
+# 2026-12-17  1.4      mrosiere Attribute keep of a register signal applied to
+#                               its flip-flops (copies of a TMR register)
 #-----------------------------------------------------------------------------
 
 ifeq ($(ASIC_LIBERTY),)
@@ -63,6 +65,14 @@ YOSYS_GHDL         = ghdl $(STD) $(ANALYZE_OPTIONS) $(TOPLEVEL_LIBS) $(subst ",,
 # have a reset, so they are flip-flops). Three or more write ports on
 # several clocks still hit the assert.
 YOSYS_MEMWR        = setparam -set PRIORITY_MASK 2'"'"'b00 t:$$memwr_v2 r:PRIORITY_MASK=2'"'"'b01 %i
+
+# Attribute keep of a register : the GHDL plugin puts it on the wire of the
+# signal, but opt_merge looks at the cell : it merges the copies of a TMR
+# register (same D, enable and reset, ft_dff of asylum:utils:pkg), then the
+# vote and the error flags become constant. After the import, the flip-flops
+# that drive a wire with keep get it too (%ci2 : the wire of Q, then the cell)
+# and stay in the netlist. A design without keep is not changed.
+YOSYS_KEEP         = setattr -set keep 1 w:* a:keep %i %ci2 t:$$*dff* %i
 
 # Pads. GHDL 6.0.0 does not connect an inout port to the inout port of a
 # component instance (iobuf of asylum:target:techmap) : the toplevel port is
@@ -112,6 +122,6 @@ yosys_synth : yosys_xc7 yosys_asic
 yosys_xc7 yosys_asic : yosys_% : $(TOPLEVEL)
 #--------------------------------------------------------
 	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_$*.log \
-	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_SYNTH_$*); stat $(YOSYS_STAT_$*); tee -q -o $(TOPLEVEL)_$*.json stat -json $(YOSYS_STAT_$*)'
+	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_KEEP); $(YOSYS_SYNTH_$*); stat $(YOSYS_STAT_$*); tee -q -o $(TOPLEVEL)_$*.json stat -json $(YOSYS_STAT_$*)'
 
 .PHONY : yosys_synth yosys_xc7 yosys_asic
