@@ -24,9 +24,12 @@ CAPI=2:
 #                               the write ports cleared after the GHDL import
 #                               (Yosys 0.33 asserts on ports of different clocks),
 #                               asic cells of unknown area listed
+# 2026-12-17  1.1.2    mrosiere Attribute keep of a register signal applied to
+#                               its flip-flops : the copies of a TMR register
+#                               are not merged (issue #42)
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:yosys_synth:1.1.1
+name       : asylum:utils:yosys_synth:1.1.2
 description: Yosys synthesis (Artix-7 and sky130) of the syn_* targets
 
 #=========================================
