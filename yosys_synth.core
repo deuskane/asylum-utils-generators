@@ -27,9 +27,11 @@ CAPI=2:
 # 2026-12-17  1.1.2    mrosiere Attribute keep of a register signal applied to
 #                               its flip-flops : the copies of a TMR register
 #                               are not merged (issue #42)
+# 2026-12-19  1.1.3    mrosiere asic : best of N ABC scripts (ASIC_ABC_SCRIPTS :
+#                               default, nfr, amap, amap2), the smallest area
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:yosys_synth:1.1.2
+name       : asylum:utils:yosys_synth:1.1.3
 description: Yosys synthesis (Artix-7 and sky130) of the syn_* targets
 
 #=========================================
