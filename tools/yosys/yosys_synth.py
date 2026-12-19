@@ -8,8 +8,10 @@
 #-----------------------------------------------------------------------------
 # Description: Called by yosys_synth.mk (syn_* targets) in the fusesoc
 #              work_root. Reads the stat -json reports of the two flows,
-#              <toplevel>_xc7.json and <toplevel>_asic.json, writes the
-#              summary <toplevel>_syn.json and prints it:
+#              <toplevel>_xc7.json and <toplevel>_asic_<script>.json (one
+#              per ABC script of the asic flow : the smallest area wins,
+#              copied to <toplevel>_asic.json), writes the summary
+#              <toplevel>_syn.json and prints it:
 #              - xc7  : every cell of the netlist in LUT (INV included,
 #                       the identical INV of a reset net already merged by
 #                       yosys_synth.mk), LUTRAM, FF, CARRY4, MUXF7/F8, BRAM
@@ -32,11 +34,13 @@
 # 2026-11-21  1.1      mrosiere Comments : INV merged by yosys_synth.mk
 # 2026-11-23  1.2      mrosiere xc7 : TBUF (tristate buffers of the pads)
 # 2026-11-27  1.3      mrosiere asic : cells of unknown area listed
+# 2026-12-19  1.4      mrosiere asic : best of N ABC scripts (--abc-scripts)
 #-----------------------------------------------------------------------------
 
 import argparse
 import json
 import re
+import shutil
 
 # Artix-7 cells of synth_xilinx counted in each resource, with their weight.
 # Every cell of the netlist is counted: a cell type missing here is an error
@@ -145,15 +149,36 @@ def summary_asic(stat, nand2_area):
 
 #--------------------------------------------
 #--------------------------------------------
+def best_asic(toplevel, scripts):
+    """
+    Best of N : the ABC script of the asic flow with the smallest area.
+
+    :param toplevel: reads <toplevel>_asic_<script>.json of each script
+    :param scripts: names of the ABC scripts (ASIC_ABC_SCRIPTS of yosys_synth.mk)
+    :return: (statistics of the best script, its name, area of each script)
+    """
+    stats = {script : read_stat(f"{toplevel}_asic_{script}.json") for script in scripts}
+    areas = {script : round(stat.get("area", 0), 2) for script, stat in stats.items()}
+    best  = min(scripts, key=lambda script : areas[script])  # The first one on a tie
+    shutil.copyfile(f"{toplevel}_asic_{best}.json", f"{toplevel}_asic.json")
+
+    return stats[best], best, areas
+
+#--------------------------------------------
+#--------------------------------------------
 def main():
     parser = argparse.ArgumentParser(description="Summary of the Yosys synthesis reports of yosys_synth.mk")
     parser.add_argument("toplevel", help="toplevel : reads <toplevel>_xc7.json and <toplevel>_asic.json, writes <toplevel>_syn.json")
     parser.add_argument("--liberty", required=True, help="liberty file of the asic flow")
     parser.add_argument("--nand2", required=True, help="NAND2 reference cell of the gate equivalent")
+    parser.add_argument("--abc-scripts", nargs="+", default=["default"], help="ABC scripts of the asic flow (best of N)")
     args   = parser.parse_args()
 
+    asic, script, areas = best_asic(args.toplevel, args.abc_scripts)
     summary = {"xc7"  : summary_xc7 (read_stat(f"{args.toplevel}_xc7.json")),
-               "asic" : summary_asic(read_stat(f"{args.toplevel}_asic.json"), cell_area(args.liberty, args.nand2))}
+               "asic" : summary_asic(asic, cell_area(args.liberty, args.nand2))}
+    summary["asic"]["abc_script"] = script
+    summary["asic"]["abc_areas"]  = areas
 
     with open(f"{args.toplevel}_syn.json", "w") as file:
         json.dump(summary, file, indent=2)
@@ -161,6 +186,9 @@ def main():
 
     print("yosys_synth : xc7  : " + ", ".join(f"{resource} {count:g}" for resource, count in summary["xc7"].items()))
     print(f"yosys_synth : asic : {summary['asic']['area_um2']:g} um2, {summary['asic']['kge']:.3f} kGE, {summary['asic']['cells']} cells")
+    if len(areas) > 1:
+        print(f"yosys_synth : asic : best of {len(areas)} ABC scripts : {script} ("
+              + ", ".join(f"{name} {area:g}" for name, area in areas.items()) + " um2)")
     if summary["asic"]["unknown_area"]:
         cells = ", ".join(f"{cell} x{count}" for cell, count in sorted(summary["asic"]["unknown_area"].items()))
         print(f"yosys_synth : asic : WARNING : cells of unknown area, not in the area above : {cells}")

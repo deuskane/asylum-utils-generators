@@ -22,10 +22,14 @@
 #              - asic : standard cells of the liberty ASIC_LIBERTY
 #                       (sky130_fd_sc_hd, typical corner, in the asylum-env
 #                       image). There is no SRAM macro : the memories
-#                       become flip-flops.
+#                       become flip-flops. ABC maps the same netlist with
+#                       each script of ASIC_ABC_SCRIPTS (best of N) : the
+#                       smallest area is the figure.
 #              Each flow writes $(TOPLEVEL)_<flow>.log (yosys log) and
-#              $(TOPLEVEL)_<flow>.json (stat -json), then yosys_synth.py
-#              writes the summary $(TOPLEVEL)_syn.json and prints it
+#              $(TOPLEVEL)_<flow>.json (stat -json ; asic : one
+#              $(TOPLEVEL)_asic_<script>.json per ABC script), then
+#              yosys_synth.py writes the summary $(TOPLEVEL)_syn.json and
+#              $(TOPLEVEL)_asic.json (the best script) and prints it
 #              (every xc7 cell : LUT, LUTRAM, FF, CARRY4, MUXF7/F8, BRAM,
 #              DSP, TBUF ; area in um2 and in kGE, the area in NAND2
 #              equivalents of ASIC_NAND2).
@@ -42,6 +46,7 @@
 #                               RAM) : PRIORITY_MASK of the write ports cleared
 # 2026-12-17  1.4      mrosiere Attribute keep of a register signal applied to
 #                               its flip-flops (copies of a TMR register)
+# 2026-12-19  1.5      mrosiere asic : best of N ABC scripts (ASIC_ABC_SCRIPTS)
 #-----------------------------------------------------------------------------
 
 ifeq ($(ASIC_LIBERTY),)
@@ -95,10 +100,29 @@ YOSYS_PADS         = proc; flatten; tribuf; rename -enumerate -pattern pad_tbuf%
 # mapped cells (INV, LUT, FD*), which the default opt_merge skips.
 YOSYS_XC7          = synth_xilinx -flatten -noiopad -noclkbuf -top $(TOPLEVEL)
 YOSYS_SYNTH_xc7    = $(YOSYS_XC7) -run :prepare; $(YOSYS_PADS); $(YOSYS_XC7) -run prepare:; opt_merge -share_all; opt_clean
-YOSYS_STAT_xc7     =
+YOSYS_STAT_xc7_ALL = stat; tee -q -o $(TOPLEVEL)_xc7.json stat -json
+
+# asic : ABC is deterministic (no seed), but its result depends on the
+# structure of its input : a few gates of difference elsewhere in the design
+# can move the area by 3 % (mapping of the multiplexers of a register file).
+# The same netlist (design -save after dfflibmap) is mapped with each script
+# of ASIC_ABC_SCRIPTS, yosys_synth.py keeps the smallest area (best of N) :
+#   default : the default script of abc -liberty (&nf : delay-oriented
+#             mapping, then area recovery under the delay found)
+#   nfr     : the same, delay constraint relaxed (&nf -R 1000 : area)
+#   amap    : area-oriented mapper amap after the same restructuring
+#   amap2   : amap after a lighter restructuring (dc2, dch)
+# In a script, the commas stand for the spaces (abc -script +<commands>).
+ASIC_ABC_SCRIPTS  ?= default nfr amap amap2
+ASIC_ABC_default   =
+ASIC_ABC_nfr       = -script +strash;&get,-n;&fraig,-x;&put;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,-R,1000;&put
+ASIC_ABC_amap      = -script +strash;&get,-n;&fraig,-x;&put;scorr;dc2;strash;dch,-f;amap
+ASIC_ABC_amap2     = -script +strash;dc2;dch,-f;amap
+YOSYS_ABC_BEST     = design -save pre_abc; $(foreach s,$(ASIC_ABC_SCRIPTS),design -load pre_abc; abc -liberty $(ASIC_LIBERTY) $(ASIC_ABC_$(s)); opt_clean; stat -liberty $(ASIC_LIBERTY); tee -q -o $(TOPLEVEL)_asic_$(s).json stat -json -liberty $(ASIC_LIBERTY);)
+
 YOSYS_ASIC         = synth -flatten -top $(TOPLEVEL)
-YOSYS_SYNTH_asic   = $(YOSYS_ASIC) -run :coarse; $(YOSYS_PADS); $(YOSYS_ASIC) -run coarse:; dfflibmap -liberty $(ASIC_LIBERTY); abc -liberty $(ASIC_LIBERTY); opt_clean
-YOSYS_STAT_asic    = -liberty $(ASIC_LIBERTY)
+YOSYS_SYNTH_asic   = $(YOSYS_ASIC) -run :coarse; $(YOSYS_PADS); $(YOSYS_ASIC) -run coarse:; dfflibmap -liberty $(ASIC_LIBERTY)
+YOSYS_STAT_asic_ALL = $(YOSYS_ABC_BEST)
 
 # Reference cell of the gate equivalent (kGE = area / area of 1000 NAND2)
 ASIC_NAND2        ?= sky130_fd_sc_hd__nand2_1
@@ -115,13 +139,13 @@ run : yosys_synth
 # Summary of the two flows
 yosys_synth : yosys_xc7 yosys_asic
 #--------------------------------------------------------
-	@python3 yosys_synth.py $(TOPLEVEL) --liberty $(ASIC_LIBERTY) --nand2 $(ASIC_NAND2)
+	@python3 yosys_synth.py $(TOPLEVEL) --liberty $(ASIC_LIBERTY) --nand2 $(ASIC_NAND2) --abc-scripts $(ASIC_ABC_SCRIPTS)
 
 #--------------------------------------------------------
 # One flow : yosys_xc7 or yosys_asic
 yosys_xc7 yosys_asic : yosys_% : $(TOPLEVEL)
 #--------------------------------------------------------
 	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_$*.log \
-	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_KEEP); $(YOSYS_SYNTH_$*); stat $(YOSYS_STAT_$*); tee -q -o $(TOPLEVEL)_$*.json stat -json $(YOSYS_STAT_$*)'
+	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_KEEP); $(YOSYS_SYNTH_$*); $(YOSYS_STAT_$*_ALL)'
 
 .PHONY : yosys_synth yosys_xc7 yosys_asic
