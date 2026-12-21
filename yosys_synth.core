@@ -46,6 +46,7 @@ filesets:
       - tools/yosys/yosys_synth.mk : {file_type : user, copyto : yosys_synth.mk}
       - tools/yosys/yosys_synth.py : {file_type : user, copyto : yosys_synth.py}
       - tools/yosys/yosys_io.py    : {file_type : user, copyto : yosys_io.py}
+      - tools/yosys/yosys_ffbuf.py : {file_type : user, copyto : yosys_ffbuf.py}
       - tools/yosys/yosys_sta.tcl  : {file_type : user, copyto : yosys_sta.tcl}
     file_type : user
 

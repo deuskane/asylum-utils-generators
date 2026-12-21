@@ -23,8 +23,10 @@
 #              - asic : standard cells of the liberty ASIC_LIBERTY
 #                       (sky130_fd_sc_hd, typical corner, in the asylum-env
 #                       image ; no SRAM macro : the memories become
-#                       flip-flops). The same netlist (after dfflibmap) is
-#                       mapped by ABC with each script of ASIC_ABC_SCRIPTS,
+#                       flip-flops). One buffer on each flip-flop pin of
+#                       the nets of many loads (yosys_ffbuf.py), then the same netlist (after
+#                       dfflibmap) is mapped by ABC with each script of
+#                       ASIC_ABC_SCRIPTS,
 #                       then finished for the objective (ASIC_FINISH_area :
 #                       fanout limited by buffers, gates downsized ;
 #                       ASIC_FINISH_speed : buffers, gates sized for the
@@ -154,7 +156,13 @@ YOSYS_ABC_ALL      = design -save pre_abc; $(foreach o,area speed,$(foreach s,$(
                      write_verilog -noattr $(TOPLEVEL)_asic_$(o)_$(s).v;))
 
 YOSYS_ASIC         = synth -flatten -top $(SYN_TOP)
-YOSYS_SYNTH_asic   = $(YOSYS_IO); $(YOSYS_ASIC) -run :coarse; $(YOSYS_PADS); $(YOSYS_ASIC) -run coarse:; dfflibmap -liberty $(ASIC_LIBERTY); $(YOSYS_ABC_ALL)
+# The synthesis stops before the mapping of the flip-flops : yosys_ffbuf.py
+# puts one buffer on each flip-flop pin of the nets of more than
+# ASIC_FFBUF_FANOUT loads (ABC then buffers the nets that go to flip-flop
+# pins : resets, enables), a second Yosys run maps them.
+ASIC_FFBUF_FANOUT ?= 10
+YOSYS_SYNTH_asic   = $(YOSYS_IO); $(YOSYS_ASIC) -run :coarse; $(YOSYS_PADS); $(YOSYS_ASIC) -run coarse:; write_json $(TOPLEVEL)_asic_ff.json
+YOSYS_MAP_asic     = read_json $(TOPLEVEL)_asic_ff.json; hierarchy -top $(SYN_TOP); dfflibmap -liberty $(ASIC_LIBERTY); $(YOSYS_ABC_ALL)
 STA               ?= sta
 
 # Reference cell of the gate equivalent (kGE = area / area of 1000 NAND2)
@@ -215,7 +223,8 @@ yosys_io : $(TOPLEVEL)
 	python3 yosys_io.py $(TOPLEVEL) --clock $(SYN_CLOCK) --noreg '$(SYN_NOREG)'
 
 #--------------------------------------------------------
-# Flow asic : synthesis (every ABC script, both objectives), then the
+# Flow asic : synthesis, one buffer per flip-flop pin, mapping (every ABC
+# script, both objectives), then the
 # maximum frequency of each netlist (one sta per netlist, in parallel) ;
 # no timing analysis without sta or without the clock port
 # (<toplevel>_asic.skip : the reason)
@@ -225,6 +234,8 @@ yosys_asic : yosys_io
 	printf 'set_driving_cell %s\nset_load %s\n' $(ASIC_DRIVER) $(ASIC_LOAD) > $(ASIC_CONSTR)
 	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_asic.log \
 	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_KEEP); $(YOSYS_SYNTH_asic)'
+	python3 yosys_ffbuf.py $(TOPLEVEL)_asic_ff.json --fanout $(ASIC_FFBUF_FANOUT)
+	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_asic_map.log -p '$(YOSYS_MAP_asic)'
 	@if [ -f $(SYN_TOP).skip ]; then \
 	  cp $(SYN_TOP).skip $(TOPLEVEL)_asic.skip; \
 	elif ! command -v $(STA) > /dev/null; then \
