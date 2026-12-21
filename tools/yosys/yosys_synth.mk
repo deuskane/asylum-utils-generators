@@ -11,28 +11,38 @@
 #              with Yosys and its GHDL plugin (yosys -m ghdl), with the
 #              options of the fusesoc target (as ghdl_synth.mk : STD,
 #              ANALYZE_OPTIONS, TOPLEVEL_LIBS, TOPLEVEL and the generics in
-#              EXTRA_OPTIONS), in two flows, each with the pads
-#              reconnected after the flattening (YOSYS_PADS : the logic
-#              that drives a tristate pad is kept) :
-#              - xc7  : Xilinx Artix-7 (synth_xilinx), then identical
-#                       cells merged as a vendor tool does (opt_merge
-#                       -share_all) : synth_xilinx puts one INV on the
-#                       CLR / PRE pin of each flip-flop with an active-low
-#                       asynchronous reset, merged into one per reset net
+#              EXTRA_OPTIONS).
+#              The toplevel is synthesized inside <toplevel>_io (written by
+#              yosys_io.py : a register on each port, clock SYN_CLOCK, not
+#              the ports of SYN_NOREG), kept as a separate module
+#              (keep_hierarchy) : the maximum frequency is the one of a
+#              toplevel between registers, the area and the cells are the
+#              ones of the toplevel alone. Two technologies, each with two
+#              objectives, each objective giving its area and its maximum
+#              frequency :
 #              - asic : standard cells of the liberty ASIC_LIBERTY
 #                       (sky130_fd_sc_hd, typical corner, in the asylum-env
-#                       image). There is no SRAM macro : the memories
-#                       become flip-flops. ABC maps the same netlist with
-#                       each script of ASIC_ABC_SCRIPTS (best of N) : the
-#                       smallest area is the figure.
-#              Each flow writes $(TOPLEVEL)_<flow>.log (yosys log) and
-#              $(TOPLEVEL)_<flow>.json (stat -json ; asic : one
-#              $(TOPLEVEL)_asic_<script>.json per ABC script), then
+#                       image ; no SRAM macro : the memories become
+#                       flip-flops). The same netlist (after dfflibmap) is
+#                       mapped by ABC with each script of ASIC_ABC_SCRIPTS,
+#                       then finished for the objective (ASIC_FINISH_area :
+#                       fanout limited by buffers, gates downsized ;
+#                       ASIC_FINISH_speed : buffers, gates sized for the
+#                       delay). Maximum frequency : static timing analysis
+#                       of each netlist (OpenSTA, yosys_sta.tcl). area :
+#                       the smallest area of the scripts ; speed : the
+#                       highest frequency (best of N).
+#              - ecp5 : Lattice ECP5 (synth_ecp5), LUT mapping for the
+#                       objective (ECP5_ABC_area : area-oriented, if -a ;
+#                       ECP5_ABC_speed : the delay-oriented default of
+#                       synth_ecp5). Maximum frequency after place and route
+#                       (nextpnr-ecp5 out of context), the best of the seeds
+#                       ECP5_SEEDS (run in parallel).
+#              No maximum frequency (and no speed objective) without the
+#              timing tool (sta, nextpnr-ecp5) or without the clock port.
+#              Each flow writes $(TOPLEVEL)_<flow>.log (yosys log), then
 #              yosys_synth.py writes the summary $(TOPLEVEL)_syn.json and
-#              $(TOPLEVEL)_asic.json (the best script) and prints it
-#              (every xc7 cell : LUT, LUTRAM, FF, CARRY4, MUXF7/F8, BRAM,
-#              DSP, TBUF ; area in um2 and in kGE, the area in NAND2
-#              equivalents of ASIC_NAND2).
+#              prints it (see yosys_synth.py).
 #-----------------------------------------------------------------------------
 # Copyright (c) 2026
 #-----------------------------------------------------------------------------
@@ -47,6 +57,11 @@
 # 2026-12-17  1.4      mrosiere Attribute keep of a register signal applied to
 #                               its flip-flops (copies of a TMR register)
 # 2026-12-19  1.5      mrosiere asic : best of N ABC scripts (ASIC_ABC_SCRIPTS)
+# 2026-12-21  2.0      mrosiere Objectives area and speed, each with its area
+#                               and its maximum frequency : asic (OpenSTA) and
+#                               ecp5 (nextpnr-ecp5, best of ECP5_SEEDS), the
+#                               toplevel between registers (yosys_io.py) ;
+#                               flow xc7 removed (no maximum frequency)
 #-----------------------------------------------------------------------------
 
 ifeq ($(ASIC_LIBERTY),)
@@ -82,8 +97,9 @@ YOSYS_KEEP         = setattr -set keep 1 w:* a:keep %i %ci2 t:$$*dff* %i
 # Pads. GHDL 6.0.0 does not connect an inout port to the inout port of a
 # component instance (iobuf of asylum:target:techmap) : the toplevel port is
 # left 'Z' ("no assignment for port") and the tristate buffer of the instance
-# drives an internal net. synth_xilinx (tribuf -logic) turns such a buffer
-# into logic and removes it with the logic that drives the pad (e.g. TDO).
+# drives an internal net. An FPGA synthesis (tribuf -logic : no tristate
+# inside the fabric) turns such a buffer into logic and removes it with the
+# logic that drives the pad (e.g. TDO).
 # YOSYS_PADS runs inside each synthesis script, after its first label (begin),
 # with the same proc and flatten as the next label (they do nothing when they
 # run again) : each tristate buffer that does not drive a toplevel port gets
@@ -93,39 +109,85 @@ YOSYS_KEEP         = setattr -set keep 1 w:* a:keep %i %ci2 t:$$*dff* %i
 YOSYS_TBUF_NETS    = t:$$tribuf %co:+[Y] t:$$tribuf %d x:* %d
 YOSYS_PADS         = proc; flatten; tribuf; rename -enumerate -pattern pad_tbuf% $(YOSYS_TBUF_NETS); expose $(YOSYS_TBUF_NETS)
 
-# Synthesis and statistics options of each flow
-# xc7 : synth_xilinx (Yosys 0.33) inserts one INV per flip-flop on the CLR /
-# PRE pin of an active-low reset and never shares them. opt_merge merges the
-# cells of the same type with the same inputs; -share_all extends it to the
-# mapped cells (INV, LUT, FD*), which the default opt_merge skips.
-YOSYS_XC7          = synth_xilinx -flatten -noiopad -noclkbuf -top $(TOPLEVEL)
-YOSYS_SYNTH_xc7    = $(YOSYS_XC7) -run :prepare; $(YOSYS_PADS); $(YOSYS_XC7) -run prepare:; opt_merge -share_all; opt_clean
-YOSYS_STAT_xc7_ALL = stat; tee -q -o $(TOPLEVEL)_xc7.json stat -json
+# Toplevel between registers (yosys_io.py) : clock of the port registers,
+# regular expression of the ports not registered (the other clocks and the
+# asynchronous resets of the Asylum naming). The toplevel keeps its own
+# module (keep_hierarchy) : yosys_synth.py counts its cells alone.
+SYN_CLOCK         ?= clk_i
+SYN_NOREG         ?= clk|tck|rst
+SYN_TOP            = $(TOPLEVEL)_io
+YOSYS_IO           = read_verilog $(SYN_TOP).v; setattr -mod -set keep_hierarchy 1 $(TOPLEVEL)
 
 # asic : ABC is deterministic (no seed), but its result depends on the
 # structure of its input : a few gates of difference elsewhere in the design
 # can move the area by 3 % (mapping of the multiplexers of a register file).
 # The same netlist (design -save after dfflibmap) is mapped with each script
-# of ASIC_ABC_SCRIPTS, yosys_synth.py keeps the smallest area (best of N) :
+# of ASIC_ABC_SCRIPTS (best of N) :
 #   default : the default script of abc -liberty (&nf : delay-oriented
 #             mapping, then area recovery under the delay found)
 #   nfr     : the same, delay constraint relaxed (&nf -R 1000 : area)
 #   amap    : area-oriented mapper amap after the same restructuring
 #   amap2   : amap after a lighter restructuring (dc2, dch)
+# then finished for each objective, without delay target :
+#   area    : buffers on the nets of more than 20 loads (an unbuffered net
+#             of hundreds of loads makes the timing analysis meaningless),
+#             then the gates downsized without loss of delay
+#   speed   : buffers (10 loads), gates upsized on the critical path, then
+#             downsized without loss of delay (the script of abc -constr)
+# The constraints of ABC (ASIC_CONSTR) : the inputs of the toplevel driven by
+# ASIC_DRIVER, its outputs loaded by ASIC_LOAD pF (the D pin of a flip-flop :
+# the ports go to and come from the port registers).
 # In a script, the commas stand for the spaces (abc -script +<commands>).
 ASIC_ABC_SCRIPTS  ?= default nfr amap amap2
-ASIC_ABC_default   =
-ASIC_ABC_nfr       = -script +strash;&get,-n;&fraig,-x;&put;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,-R,1000;&put
-ASIC_ABC_amap      = -script +strash;&get,-n;&fraig,-x;&put;scorr;dc2;strash;dch,-f;amap
-ASIC_ABC_amap2     = -script +strash;dc2;dch,-f;amap
-YOSYS_ABC_BEST     = design -save pre_abc; $(foreach s,$(ASIC_ABC_SCRIPTS),design -load pre_abc; abc -liberty $(ASIC_LIBERTY) $(ASIC_ABC_$(s)); opt_clean; stat -liberty $(ASIC_LIBERTY); tee -q -o $(TOPLEVEL)_asic_$(s).json stat -json -liberty $(ASIC_LIBERTY);)
+ASIC_ABC_default   = strash;&get,-n;&fraig,-x;&put;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf;&put
+ASIC_ABC_nfr       = strash;&get,-n;&fraig,-x;&put;scorr;dc2;dretime;strash;&get,-n;&dch,-f;&nf,-R,1000;&put
+ASIC_ABC_amap      = strash;&get,-n;&fraig,-x;&put;scorr;dc2;strash;dch,-f;amap
+ASIC_ABC_amap2     = strash;dc2;dch,-f;amap
+ASIC_FINISH_area   = buffer,-N,20;dnsize
+ASIC_FINISH_speed  = buffer;upsize;dnsize
+ASIC_DRIVER       ?= sky130_fd_sc_hd__buf_1
+ASIC_LOAD         ?= 0.0017
+ASIC_CONSTR        = $(TOPLEVEL)_asic.constr
+YOSYS_ABC_ALL      = design -save pre_abc; $(foreach o,area speed,$(foreach s,$(ASIC_ABC_SCRIPTS),design -load pre_abc; \
+                     abc -liberty $(ASIC_LIBERTY) -constr $(ASIC_CONSTR) -script +$(ASIC_ABC_$(s));$(ASIC_FINISH_$(o)); opt_clean; \
+                     stat -liberty $(ASIC_LIBERTY); tee -q -o $(TOPLEVEL)_asic_$(o)_$(s).json stat -json -liberty $(ASIC_LIBERTY); \
+                     write_verilog -noattr $(TOPLEVEL)_asic_$(o)_$(s).v;))
 
-YOSYS_ASIC         = synth -flatten -top $(TOPLEVEL)
-YOSYS_SYNTH_asic   = $(YOSYS_ASIC) -run :coarse; $(YOSYS_PADS); $(YOSYS_ASIC) -run coarse:; dfflibmap -liberty $(ASIC_LIBERTY)
-YOSYS_STAT_asic_ALL = $(YOSYS_ABC_BEST)
+YOSYS_ASIC         = synth -flatten -top $(SYN_TOP)
+YOSYS_SYNTH_asic   = $(YOSYS_IO); $(YOSYS_ASIC) -run :coarse; $(YOSYS_PADS); $(YOSYS_ASIC) -run coarse:; dfflibmap -liberty $(ASIC_LIBERTY); $(YOSYS_ABC_ALL)
+STA               ?= sta
 
 # Reference cell of the gate equivalent (kGE = area / area of 1000 NAND2)
 ASIC_NAND2        ?= sky130_fd_sc_hd__nand2_1
+
+# ecp5 : the LUT mapping of synth_ecp5 (label map_luts) for each objective :
+#   area    : area-oriented mapping (if -a), same script otherwise
+#   speed   : the default of synth_ecp5 (if : delay-oriented mapping, then
+#             area recovery under the delay found)
+# then placed and routed on an LFE5U-<ECP5_DEVICE> of speed grade ECP5_SPEED,
+# out of context (no I/O buffer, no I/O timing), timing-driven towards
+# ECP5_FREQ MHz (above the reach of the IPs : the placer always works on
+# timing). The maximum frequency depends on the seed of the placer by a few %
+# : one run per seed of ECP5_SEEDS, in parallel, the highest is the figure
+# (best of N). After the count, the netlist is flattened for nextpnr-ecp5 and
+# the tristate buffers of the pads become plain drivers (tribuf -formal, its
+# assertions removed) : out of context, nextpnr-ecp5 has no I/O cell for them
+# (the paths to the pads are not timed, as in the asic flow).
+ECP5_DEVICE       ?= 85k
+ECP5_PACKAGE      ?= CABGA381
+ECP5_SPEED        ?= 6
+ECP5_FREQ         ?= 250
+ECP5_SEEDS        ?= 1 2 3 4
+NEXTPNR_ECP5      ?= nextpnr-ecp5
+
+ECP5_ABC_area      = abc -dress -lut 4:7 -script +strash;&get,-n;&fraig,-x;&put;scorr;dc2;dretime;strash;dch,-f;if,-a;mfs2
+ECP5_ABC_speed     = abc -dress -lut 4:7
+YOSYS_ECP5         = synth_ecp5 -top $(SYN_TOP)
+YOSYS_SYNTH_ecp5   = $(YOSYS_IO); design -save rtl; $(foreach o,area speed,design -load rtl; \
+                     $(YOSYS_ECP5) -run :coarse; $(YOSYS_PADS); $(YOSYS_ECP5) -run coarse:map_luts; \
+                     techmap -map +/ecp5/latches_map.v; $(ECP5_ABC_$(o)); clean; $(YOSYS_ECP5) -run map_cells:; \
+                     stat; tee -q -o $(TOPLEVEL)_ecp5_$(o).json stat -json; flatten; tribuf -formal; chformal -remove; opt_clean; write_json $(TOPLEVEL)_ecp5_$(o)_netlist.json;)
+NEXTPNR_ECP5_OPT   = --$(ECP5_DEVICE) --package $(ECP5_PACKAGE) --speed $(ECP5_SPEED) --out-of-context --freq $(ECP5_FREQ) --timing-allow-fail -q
 
 # Warnings of the liberty parser (scan flip-flops), not about the design
 YOSYS_NOWARN       = -w "unsupported expression"
@@ -137,15 +199,66 @@ run : yosys_synth
 
 #--------------------------------------------------------
 # Summary of the two flows
-yosys_synth : yosys_xc7 yosys_asic
+yosys_synth : yosys_asic yosys_ecp5
 #--------------------------------------------------------
-	@python3 yosys_synth.py $(TOPLEVEL) --liberty $(ASIC_LIBERTY) --nand2 $(ASIC_NAND2) --abc-scripts $(ASIC_ABC_SCRIPTS)
+	@python3 yosys_synth.py $(TOPLEVEL) --liberty $(ASIC_LIBERTY) --nand2 $(ASIC_NAND2) --abc-scripts $(ASIC_ABC_SCRIPTS) \
+	  --ecp5-seeds $(ECP5_SEEDS) --ecp5-target "LFE5U-$(ECP5_DEVICE:k=F)-$(ECP5_SPEED)"
 
 #--------------------------------------------------------
-# One flow : yosys_xc7 or yosys_asic
-yosys_xc7 yosys_asic : yosys_% : $(TOPLEVEL)
+# Toplevel between registers : ports of the toplevel, wrapper (without the
+# clock port : no register, <toplevel>_io.skip gives the reason)
+yosys_io : $(TOPLEVEL)
 #--------------------------------------------------------
-	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_$*.log \
-	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_KEEP); $(YOSYS_SYNTH_$*); $(YOSYS_STAT_$*_ALL)'
+	rm -f $(SYN_TOP).skip
+	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_ports.log \
+	  -p '$(YOSYS_GHDL); tee -q -o $(TOPLEVEL)_ports.txt portlist $(TOPLEVEL)'
+	python3 yosys_io.py $(TOPLEVEL) --clock $(SYN_CLOCK) --noreg '$(SYN_NOREG)'
 
-.PHONY : yosys_synth yosys_xc7 yosys_asic
+#--------------------------------------------------------
+# Flow asic : synthesis (every ABC script, both objectives), then the
+# maximum frequency of each netlist (one sta per netlist, in parallel) ;
+# no timing analysis without sta or without the clock port
+# (<toplevel>_asic.skip : the reason)
+yosys_asic : yosys_io
+#--------------------------------------------------------
+	rm -f $(TOPLEVEL)_asic.skip $(TOPLEVEL)_asic_*.sta
+	printf 'set_driving_cell %s\nset_load %s\n' $(ASIC_DRIVER) $(ASIC_LOAD) > $(ASIC_CONSTR)
+	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_asic.log \
+	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_KEEP); $(YOSYS_SYNTH_asic)'
+	@if [ -f $(SYN_TOP).skip ]; then \
+	  cp $(SYN_TOP).skip $(TOPLEVEL)_asic.skip; \
+	elif ! command -v $(STA) > /dev/null; then \
+	  echo "no $(STA)" > $(TOPLEVEL)_asic.skip; \
+	  echo "yosys_synth : asic : $(STA) not found : no maximum frequency"; \
+	fi
+	if [ ! -f $(TOPLEVEL)_asic.skip ]; then \
+	  for netlist in $(foreach o,area speed,$(foreach s,$(ASIC_ABC_SCRIPTS),$(TOPLEVEL)_asic_$(o)_$(s))); do \
+	    STA_LIBERTY=$(ASIC_LIBERTY) STA_NETLIST=$$netlist.v STA_TOP=$(SYN_TOP) STA_CLOCK=$(SYN_CLOCK) \
+	      $(EDALIZE_LAUNCHER) $(STA) -no_splash -exit yosys_sta.tcl > $$netlist.sta 2>&1 & \
+	  done; wait; \
+	fi
+
+#--------------------------------------------------------
+# Flow ecp5 : synthesis (both objectives), then place and route (one
+# nextpnr-ecp5 per objective and seed, in parallel) ; no place and route
+# without nextpnr-ecp5 or without the clock port (<toplevel>_ecp5.skip :
+# the reason)
+yosys_ecp5 : yosys_io
+#--------------------------------------------------------
+	rm -f $(TOPLEVEL)_ecp5.skip $(TOPLEVEL)_ecp5_*_seed*.log
+	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_ecp5.log \
+	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_KEEP); $(YOSYS_SYNTH_ecp5)'
+	@if [ -f $(SYN_TOP).skip ]; then \
+	  cp $(SYN_TOP).skip $(TOPLEVEL)_ecp5.skip; \
+	elif ! command -v $(NEXTPNR_ECP5) > /dev/null; then \
+	  echo "no $(NEXTPNR_ECP5)" > $(TOPLEVEL)_ecp5.skip; \
+	  echo "yosys_synth : ecp5 : $(NEXTPNR_ECP5) not found : no maximum frequency"; \
+	fi
+	if [ ! -f $(TOPLEVEL)_ecp5.skip ]; then \
+	  for objective in area speed; do for seed in $(ECP5_SEEDS); do \
+	    $(EDALIZE_LAUNCHER) $(NEXTPNR_ECP5) $(NEXTPNR_ECP5_OPT) --seed $$seed --json $(TOPLEVEL)_ecp5_$${objective}_netlist.json \
+	      -l $(TOPLEVEL)_ecp5_$${objective}_seed$$seed.log > /dev/null 2>&1 & \
+	  done; done; wait; \
+	fi
+
+.PHONY : yosys_synth yosys_io yosys_asic yosys_ecp5
