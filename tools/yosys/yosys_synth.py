@@ -28,6 +28,12 @@
 #                       ECP5 cells ; <toplevel>_ecp5_<objective>_seed<seed>.log
 #                       (nextpnr-ecp5) : maximum frequency of the clock after
 #                       place and route, the best of the seeds
+#              With an internal clock (--clock-int, SYN_CLOCK_INT of
+#              yosys_synth.mk : a net of the toplevel that clocks its
+#              registers) found in the reports of a technology (asic : the
+#              clock clk_int of yosys_sta.tcl ; ecp5 : the clock dut.<net> of
+#              nextpnr-ecp5), the maximum frequency is the one of this clock,
+#              else the one of the clock port.
 #              Without timing (<toplevel>_<technology>.skip : no clock port,
 #              no timing tool), only the area objective, without maximum
 #              frequency. A toplevel without cell (wires only) has no
@@ -42,6 +48,8 @@
 # 2026-11-23  1.2      mrosiere xc7 : TBUF (tristate buffers of the pads)
 # 2026-11-27  1.3      mrosiere asic : cells of unknown area listed
 # 2026-12-19  1.4      mrosiere asic : best of N ABC scripts (--abc-scripts)
+# 2026-12-22  2.1      mrosiere --clock-int : maximum frequency of the internal
+#                               clock when the reports have it
 #-----------------------------------------------------------------------------
 
 import argparse
@@ -129,19 +137,19 @@ def read_sta(path):
     Maximum frequency in a report of yosys_sta.tcl (report_clock_min_period).
 
     :param path: report file
-    :return: maximum frequency (MHz)
+    :return: maximum frequency (MHz), the clock is the internal one (clk_int)
     :raises ValueError: no figure in the report
     """
     with open(path) as file:
-        match = re.search(r"period_min\s*=\s*[0-9.]+\s+fmax\s*=\s*([0-9.]+)", file.read())
+        match = re.search(r"(\S+)\s+period_min\s*=\s*[0-9.]+\s+fmax\s*=\s*([0-9.]+)", file.read())
     if not match:
         raise ValueError(f"{path} : no maximum frequency")
 
-    return float(match.group(1))
+    return float(match.group(2)), match.group(1) == "clk_int"
 
 #--------------------------------------------
 #--------------------------------------------
-def summary_asic(toplevel, objective, scripts, nand2_area, timing):
+def summary_asic(toplevel, objective, scripts, nand2_area, clock, clock_int, timing):
     """
     One objective of the asic flow : best of the ABC scripts.
 
@@ -149,16 +157,22 @@ def summary_asic(toplevel, objective, scripts, nand2_area, timing):
     :param objective: area (smallest area) or speed (highest frequency)
     :param scripts: names of the ABC scripts (ASIC_ABC_SCRIPTS of yosys_synth.mk)
     :param nand2_area: area of the NAND2 reference cell (um2)
+    :param clock: clock port
+    :param clock_int: internal clock (None : no internal clock)
     :param timing: the .sta reports exist
     :return: dictionary with area_um2, kge (area in thousands of NAND2),
              cells, unknown_area (cell type : count of the cells not in the
              liberty, missing from the area), fmax_mhz (None without timing),
-             abc_script (the best) and scripts (script : area_um2, fmax_mhz)
+             clock (the clock of fmax_mhz : the internal one when the
+             reports have it), abc_script (the best) and scripts (script :
+             area_um2, fmax_mhz)
     """
     stats   = {script : read_stat(f"{toplevel}_asic_{objective}_{script}.json", toplevel) for script in scripts}
+    timings = {script : read_sta(f"{toplevel}_asic_{objective}_{script}.sta") if timing else (None, False) for script in scripts}
     figures = {script : {"area_um2" : round(stat.get("area", 0), 2),
-                         "fmax_mhz" : read_sta(f"{toplevel}_asic_{objective}_{script}.sta") if timing else None}
+                         "fmax_mhz" : timings[script][0]}
                for script, stat in stats.items()}
+    internal = timing and all(is_int for _, is_int in timings.values())
     if stats[scripts[0]]["num_cells"] == 0:  # No logic : a wire between two port registers
         figures = {script : dict(figure, fmax_mhz=None) for script, figure in figures.items()}
     if objective == "area":
@@ -176,12 +190,13 @@ def summary_asic(toplevel, objective, scripts, nand2_area, timing):
             "cells"        : stat["num_cells"],
             "unknown_area" : unknown,
             "fmax_mhz"     : figures[best]["fmax_mhz"],
+            "clock"        : clock_int if internal else clock,
             "abc_script"   : best,
             "scripts"      : figures}
 
 #--------------------------------------------
 #--------------------------------------------
-def summary_ecp5(toplevel, objective, seeds, clock, timing):
+def summary_ecp5(toplevel, objective, seeds, clock, clock_int, timing):
     """
     One objective of the ecp5 flow : cells, best of the seeds.
 
@@ -190,31 +205,46 @@ def summary_ecp5(toplevel, objective, seeds, clock, timing):
     :param objective: area or speed
     :param seeds: seeds of nextpnr-ecp5 (ECP5_SEEDS of yosys_synth.mk)
     :param clock: clock port (the clock net of nextpnr-ecp5)
+    :param clock_int: internal clock (None : no internal clock) : the clock
+                      dut.<net> of nextpnr-ecp5 (the netlist is flattened,
+                      the toplevel is the instance dut of <toplevel>_io)
     :param timing: the nextpnr-ecp5 logs exist
     :return: dictionary : cells (resource : count), fmax_mhz (best seed, None
-             without timing), seed_fmax_mhz (seed : MHz, None when the log
-             has no figure)
+             without timing), clock (the clock of fmax_mhz : the internal
+             one when the logs have it), seed_fmax_mhz (seed : MHz, None
+             when the log has no figure)
     :raises ValueError: no maximum frequency in any log
     """
     cells  = read_stat(f"{toplevel}_ecp5_{objective}.json", toplevel)["num_cells_by_type"]
     counts = {resource : sum(cells.get(cell, 0) for cell in types) for resource, types in ECP5_RESOURCES.items()}
     known  = {cell for types in ECP5_RESOURCES.values() for cell in types}
     counts.update({cell : count for cell, count in sorted(cells.items()) if cell not in known})
-    result = {"cells" : counts, "fmax_mhz" : None}
+    result = {"cells" : counts, "fmax_mhz" : None, "clock" : clock}
     if not timing or not cells:  # No logic : a wire between two port registers
         return result
 
-    # Last report of each log (after routing), the clock net of the clock port
-    seed_fmax = {}
+    # Last report of each clock in each log (after routing)
+    clocks = {}
     for seed in seeds:
-        fmax = None
+        clocks[seed] = {}
         path = f"{toplevel}_ecp5_{objective}_seed{seed}.log"
         if os.path.exists(path):
             with open(path) as file:
                 for match in re.finditer(r"Max frequency for clock\s+'([^']*)':\s+([0-9.]+) MHz", file.read()):
-                    if clock in match.group(1):
-                        fmax = float(match.group(2))
+                    clocks[seed][match.group(1)] = float(match.group(2))
+
+    # The internal clock when nextpnr-ecp5 reports it, else the clock net of
+    # the clock port
+    internal = clock_int is not None and any(f"dut.{clock_int}" in names for names in clocks.values())
+    seed_fmax = {}
+    for seed in seeds:
+        fmax = None
+        for name, value in clocks[seed].items():
+            if (name == f"dut.{clock_int}") if internal else (clock in name):
+                fmax = value
         seed_fmax[seed] = fmax
+    if internal:
+        result["clock"] = clock_int
     found = [fmax for fmax in seed_fmax.values() if fmax is not None]
     if not found:
         raise ValueError(f"ecp5 : no maximum frequency of the clock {clock} in {toplevel}_ecp5_{objective}_seed*.log")
@@ -225,11 +255,17 @@ def summary_ecp5(toplevel, objective, seeds, clock, timing):
 
 #--------------------------------------------
 #--------------------------------------------
-def fmax_text(fmax):
+def fmax_text(result, clock_int):
     """
-    Maximum frequency for the log : "Fmax <f> MHz" or "no Fmax".
+    Maximum frequency of a result for the log : "Fmax <f> MHz" (with
+    "(internal clock <net>)" when it is the one of the internal clock) or
+    "no Fmax".
     """
-    return "no Fmax" if fmax is None else f"Fmax {fmax:g} MHz"
+    if result["fmax_mhz"] is None:
+        return "no Fmax"
+    internal = clock_int is not None and result.get("clock") == clock_int
+
+    return f"Fmax {result['fmax_mhz']:g} MHz" + (f" (internal clock {clock_int})" if internal else "")
 
 #--------------------------------------------
 #--------------------------------------------
@@ -241,6 +277,7 @@ def main():
     parser.add_argument("--abc-scripts", nargs="+", default=["default"], help="ABC scripts of the asic flow (best of N)")
     parser.add_argument("--ecp5-seeds", nargs="+", default=["1"], help="seeds of nextpnr-ecp5 in the ecp5 flow (best of N)")
     parser.add_argument("--ecp5-target", default="ECP5", help="device of the ecp5 flow (printed)")
+    parser.add_argument("--clock-int", default="", help="internal clock : a net of the toplevel (empty : none)")
     args   = parser.parse_args()
     top    = args.toplevel
 
@@ -248,7 +285,8 @@ def main():
         io = json.load(file)
     nand2  = cell_area(args.liberty, args.nand2)
     liberty = os.path.splitext(os.path.basename(args.liberty))[0]
-    summary = {"clock" : io["clock"], "registered_bits" : io["registered_bits"], "asic" : {}, "ecp5" : {}}
+    clock_int = args.clock_int or None
+    summary = {"clock" : io["clock"], "clock_int" : clock_int, "registered_bits" : io["registered_bits"], "asic" : {}, "ecp5" : {}}
 
     for technology in ["asic", "ecp5"]:
         skip = read_skip(top, technology)
@@ -256,9 +294,9 @@ def main():
             if skip is not None and objective != "area":
                 summary[technology][objective] = {"skip" : skip}
             elif technology == "asic":
-                summary[technology][objective] = summary_asic(top, objective, args.abc_scripts, nand2, skip is None)
+                summary[technology][objective] = summary_asic(top, objective, args.abc_scripts, nand2, io["clock"], clock_int, skip is None)
             else:
-                summary[technology][objective] = summary_ecp5(top, objective, args.ecp5_seeds, io["clock"], skip is None)
+                summary[technology][objective] = summary_ecp5(top, objective, args.ecp5_seeds, io["clock"], clock_int, skip is None)
         if skip is not None:
             summary[technology]["skip"] = skip
 
@@ -283,7 +321,7 @@ def main():
                                      for name, fig in result["scripts"].items())
                 else:
                     best = f"ABC script {result['abc_script']}"
-                print(f"{label} {result['area_um2']:g} um2, {result['kge']:.3f} kGE, {result['cells']} cells, {fmax_text(result['fmax_mhz'])} "
+                print(f"{label} {result['area_um2']:g} um2, {result['kge']:.3f} kGE, {result['cells']} cells, {fmax_text(result, clock_int)} "
                       f"({liberty}, {best})")
                 if result["unknown_area"]:
                     cells = ", ".join(f"{cell} x{count}" for cell, count in sorted(result["unknown_area"].items()))
@@ -294,7 +332,7 @@ def main():
                     print(f"{label} {cells}, no Fmax ({args.ecp5_target})")
                 else:
                     seeds = " ".join("-" if fmax is None else f"{fmax:g}" for fmax in result["seed_fmax_mhz"].values())
-                    print(f"{label} {cells}, {fmax_text(result['fmax_mhz'])} ({args.ecp5_target}, best of {len(result['seed_fmax_mhz'])} seeds : {seeds})")
+                    print(f"{label} {cells}, {fmax_text(result, clock_int)} ({args.ecp5_target}, best of {len(result['seed_fmax_mhz'])} seeds : {seeds})")
     print(f"yosys_synth : PASS (reports {top}_syn.json, {top}_asic.log, {top}_ecp5.log)")
 
 #--------------------------------------------

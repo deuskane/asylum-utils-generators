@@ -42,6 +42,11 @@
 #                       ECP5_SEEDS (run in parallel).
 #              No maximum frequency (and no speed objective) without the
 #              timing tool (sta, nextpnr-ecp5) or without the clock port.
+#              A toplevel whose registers are on a clock made inside it (a
+#              divided clock) : SYN_CLOCK_INT, the name of this internal
+#              net, gives the maximum frequency of this clock.
+#              An IP sets the variables of its syn_* targets in a file
+#              copied in the work_root as yosys_synth_ip.mk (optional).
 #              Each flow writes $(TOPLEVEL)_<flow>.log (yosys log), then
 #              yosys_synth.py writes the summary $(TOPLEVEL)_syn.json and
 #              prints it (see yosys_synth.py).
@@ -64,11 +69,18 @@
 #                               ecp5 (nextpnr-ecp5, best of ECP5_SEEDS), the
 #                               toplevel between registers (yosys_io.py) ;
 #                               flow xc7 removed (no maximum frequency)
+# 2026-12-22  2.1      mrosiere SYN_CLOCK_INT : maximum frequency of an
+#                               internal clock of the toplevel ;
+#                               yosys_synth_ip.mk : variables of the IP
 #-----------------------------------------------------------------------------
 
 ifeq ($(ASIC_LIBERTY),)
 $(error yosys_synth.mk : ASIC_LIBERTY (liberty file of the asic flow) is not set)
 endif
+
+# Variables of the syn_* targets of the IP (optional : a file of the IP
+# copied in the work_root, e.g. SYN_CLOCK_INT = clk)
+-include yosys_synth_ip.mk
 
 YOSYS             ?= yosys -m ghdl
 
@@ -117,6 +129,17 @@ YOSYS_PADS         = proc; flatten; tribuf; rename -enumerate -pattern pad_tbuf%
 # module (keep_hierarchy) : yosys_synth.py counts its cells alone.
 SYN_CLOCK         ?= clk_i
 SYN_NOREG         ?= clk|tck|rst
+
+# Internal clock : name of a net of the toplevel that clocks its registers
+# and is made inside it from SYN_CLOCK (a divided clock : only the divider
+# and the port registers are on SYN_CLOCK, whose maximum frequency says
+# nothing about the design). The maximum frequency is then the one of this
+# clock (asic : a clock on the driver of the net ; ecp5 : the clock of this
+# net in the report of nextpnr-ecp5) ; the paths between the two clocks are
+# not timed. Without such a net in the netlist (a configuration where the
+# clock is not divided : the net is the clock port itself), the maximum
+# frequency is the one of SYN_CLOCK. Empty : no internal clock.
+SYN_CLOCK_INT     ?=
 SYN_TOP            = $(TOPLEVEL)_io
 YOSYS_IO           = read_verilog $(SYN_TOP).v; setattr -mod -set keep_hierarchy 1 $(TOPLEVEL)
 
@@ -210,7 +233,7 @@ run : yosys_synth
 yosys_synth : yosys_asic yosys_ecp5
 #--------------------------------------------------------
 	@python3 yosys_synth.py $(TOPLEVEL) --liberty $(ASIC_LIBERTY) --nand2 $(ASIC_NAND2) --abc-scripts $(ASIC_ABC_SCRIPTS) \
-	  --ecp5-seeds $(ECP5_SEEDS) --ecp5-target "LFE5U-$(ECP5_DEVICE:k=F)-$(ECP5_SPEED)"
+	  --ecp5-seeds $(ECP5_SEEDS) --ecp5-target "LFE5U-$(ECP5_DEVICE:k=F)-$(ECP5_SPEED)" --clock-int "$(SYN_CLOCK_INT)"
 
 #--------------------------------------------------------
 # Toplevel between registers : ports of the toplevel, wrapper (without the
@@ -244,7 +267,7 @@ yosys_asic : yosys_io
 	fi
 	if [ ! -f $(TOPLEVEL)_asic.skip ]; then \
 	  for netlist in $(foreach o,area speed,$(foreach s,$(ASIC_ABC_SCRIPTS),$(TOPLEVEL)_asic_$(o)_$(s))); do \
-	    STA_LIBERTY=$(ASIC_LIBERTY) STA_NETLIST=$$netlist.v STA_TOP=$(SYN_TOP) STA_CLOCK=$(SYN_CLOCK) \
+	    STA_LIBERTY=$(ASIC_LIBERTY) STA_NETLIST=$$netlist.v STA_TOP=$(SYN_TOP) STA_CLOCK=$(SYN_CLOCK) STA_CLOCK_INT=$(SYN_CLOCK_INT) \
 	      $(EDALIZE_LAUNCHER) $(STA) -no_splash -exit yosys_sta.tcl > $$netlist.sta 2>&1 & \
 	  done; wait; \
 	fi

@@ -38,9 +38,12 @@ CAPI=2:
 #                               buffer per flip-flop pin of the nets of many
 #                               loads (yosys_ffbuf.py) ; xc7 removed (no maximum
 #                               frequency)
+# 2026-12-22  2.1.0    mrosiere SYN_CLOCK_INT : maximum frequency of an internal
+#                               clock of the toplevel (a divided clock) ;
+#                               yosys_synth_ip.mk : variables of the IP
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:yosys_synth:2.0.0
+name       : asylum:utils:yosys_synth:2.1.0
 description: Yosys synthesis (area and Fmax, sky130 and ECP5) of the syn_* targets
 
 #=========================================
