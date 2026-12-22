@@ -31,13 +31,13 @@ sim_regtool_sbi_wait_read             : regtool testbench, interface sbi, read w
 sim_regtool_sbi_wait_read_clear       : regtool testbench, interface sbi, read wait states, read side effect once, value before the clear
 sim_regtool_sbi_wait_write            : regtool testbench, interface sbi, write wait states, write and write strobe once, during the access
 sim_regtool_sbi_write_read            : regtool testbench, interface sbi, software write / read back, write only register
-syn_apb2mem                           : Synthesis (Artix-7, sky130) of apb2mem, 8-bit address, 32-bit data
-syn_axi4lite2mem                      : Synthesis (Artix-7, sky130) of axi4lite2mem, 8-bit address, 32-bit data
-syn_csr_ext                           : Synthesis (Artix-7, sky130) of csr_ext, 8 bits
-syn_csr_fifo_blocking                 : Synthesis (Artix-7, sky130) of csr_fifo, 8 bits, FIFOs of depth 4 / 4, blocking read and write
-syn_csr_fifo_nonblocking              : Synthesis (Artix-7, sky130) of csr_fifo, 8 bits, FIFOs of depth 2 / 8, non-blocking write
-syn_csr_reg_rw                        : Synthesis (Artix-7, sky130) of csr_reg (csr_reg_wrapper), rw, 8 bits
-syn_csr_reg_rw_wait_state             : Synthesis (Artix-7, sky130) of csr_reg (csr_reg_wrapper), rw, 8 bits, 2 read and 3 write wait states
-syn_pbi2mem                           : Synthesis (Artix-7, sky130) of pbi2mem (pbi2mem_wrapper), 8-bit address and data
-syn_sbi2mem                           : Synthesis (Artix-7, sky130) of sbi2mem (sbi2mem_wrapper), 8-bit address and data
+syn_apb2mem                           : Synthesis (sky130, ECP5) of apb2mem, 8-bit address, 32-bit data
+syn_axi4lite2mem                      : Synthesis (sky130, ECP5) of axi4lite2mem, 8-bit address, 32-bit data
+syn_csr_ext                           : Synthesis (sky130, ECP5) of csr_ext, 8 bits
+syn_csr_fifo_blocking                 : Synthesis (sky130, ECP5) of csr_fifo, 8 bits, FIFOs of depth 4 / 4, blocking read and write
+syn_csr_fifo_nonblocking              : Synthesis (sky130, ECP5) of csr_fifo, 8 bits, FIFOs of depth 2 / 8, non-blocking write
+syn_csr_reg_rw                        : Synthesis (sky130, ECP5) of csr_reg (csr_reg_wrapper), rw, 8 bits
+syn_csr_reg_rw_wait_state             : Synthesis (sky130, ECP5) of csr_reg (csr_reg_wrapper), rw, 8 bits, 2 read and 3 write wait states
+syn_pbi2mem                           : Synthesis (sky130, ECP5) of pbi2mem (pbi2mem_wrapper), 8-bit address and data
+syn_sbi2mem                           : Synthesis (sky130, ECP5) of sbi2mem (sbi2mem_wrapper), 8-bit address and data
 
