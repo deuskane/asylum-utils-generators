@@ -161,10 +161,10 @@
             <mxPoint x="400" y="465" as="targetPoint"/>
           </mxGeometry>
         </mxCell>
-        <mxCell id="gen-ov-36" value="&amp;lt;entity&amp;gt;.vhd (ROM)" style="shape=note;whiteSpace=wrap;html=1;size=12;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+        <mxCell id="gen-ov-36" value="&amp;lt;file&amp;gt;.vhd (ROM)" style="shape=note;whiteSpace=wrap;html=1;size=12;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="740" y="430" width="200" height="40" as="geometry"/>
         </mxCell>
-        <mxCell id="gen-ov-37" value="&amp;lt;entity&amp;gt;_pkg.vhd" style="shape=note;whiteSpace=wrap;html=1;size=12;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+        <mxCell id="gen-ov-37" value="&amp;lt;file&amp;gt;_pkg.vhd" style="shape=note;whiteSpace=wrap;html=1;size=12;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="740" y="480" width="200" height="40" as="geometry"/>
         </mxCell>
         <mxCell id="gen-ov-38" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1">
@@ -218,10 +218,10 @@
             <mxPoint x="550" y="625" as="targetPoint"/>
           </mxGeometry>
         </mxCell>
-        <mxCell id="gen-ov-50" value="&amp;lt;entity&amp;gt;.vhd (ROM)" style="shape=note;whiteSpace=wrap;html=1;size=12;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+        <mxCell id="gen-ov-50" value="&amp;lt;file&amp;gt;.vhd (ROM)" style="shape=note;whiteSpace=wrap;html=1;size=12;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="740" y="585" width="200" height="36" as="geometry"/>
         </mxCell>
-        <mxCell id="gen-ov-51" value="&amp;lt;entity&amp;gt;_pkg.vhd" style="shape=note;whiteSpace=wrap;html=1;size=12;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+        <mxCell id="gen-ov-51" value="&amp;lt;file&amp;gt;_pkg.vhd" style="shape=note;whiteSpace=wrap;html=1;size=12;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="740" y="630" width="200" height="36" as="geometry"/>
         </mxCell>
         <mxCell id="gen-ov-52" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1">
