@@ -105,6 +105,8 @@ Addresses, reset values and enum values are strings: `"x1F"` (hexadecimal), `"b1
   a parameter.
 - Two registers can share an address when software reads at most one of them and writes at most one
   of them: for example a `wo` command and a `ro` status.
+- In VHDL, a bank whose only address is 0 does not work: its register is never selected. Give the
+  register another address, for example `"x1"` with `width: 8`.
 
 ### Field keys
 
@@ -119,8 +121,8 @@ Addresses, reset values and enum values are strings: `"x1F"` (hexadecimal), `"b1
 
 ## Software access models
 
-`swaccess` is also the generic `MODEL` of `csr_reg`. In this table, the hardware does not write in
-the same cycle:
+`swaccess` is also the generic `MODEL` of `csr_reg`. With `ext` and `fifo`, it only gives the right
+to read and to write. In this table, the hardware does not write in the same cycle:
 
 | `swaccess` | Software write | Software read |
 |------------|----------------|---------------|
@@ -149,13 +151,14 @@ When software and hardware write the same register in the same cycle:
 | `rw1s`, `rw0s` | The hardware value, then the software set | Not allowed |
 | `rsw1c`, `rsw0c`, `rcw1s` | The hardware value, then the effect of the read, then the software write. The change of a bit by the hardware during a read is kept: for example a bit set during a read of `rcw1s` | Not allowed |
 
-`priority: hw` changes the meaning of the hardware data of `rw1c` and `rw0c`: it is a mask of the
-bits to set, not a new value. Use it for an interrupt status register, with `we = '1'` and the
-events as data.
+`priority: hw` needs `hwaccess` `rw` or `wo`. It changes the meaning of the hardware data of `rw1c`
+and `rw0c`: it is a mask of the bits to set, not a new value. Use it for an interrupt status
+register, with `we = '1'` and the events as data.
 
 > [!WARNING]
 > With `priority: hw`, do not write `event or value` from the hardware: every bit would stay set.
-> With `priority: sw`, software can lose an event when it clears a bit that it has not read at 1.
+> With both priorities, software must clear only the bits that it has read at 1: if it clears another
+> bit, it can lose an event.
 
 ## Outputs
 
@@ -186,12 +189,12 @@ The clock, the reset, the SBI bus and the two records are in
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
 | `MODULE_NAME` | string | `""` | `sbi` only: name returned in `sbi_tgt_o.info`. If empty, the `name` of the hjson file |
-| One per entry of `parameters` | its `type` | none (0 in Verilog) | Used by `enable`, `params`, `expr` and the wait states |
+| One per entry of `parameters` | its `type` | none (0 in Verilog and SystemVerilog) | Used by `enable`, `params`, `expr` and the wait states |
 
 ### Other buses
 
 `<AW>` is the constant `<X>_ADDR_WIDTH`: the number of bits of the highest address (at least 1 in
-Verilog). `<DW>` is `width`.
+Verilog and SystemVerilog). `<DW>` is `width`.
 
 | Interface | Name | Direction | Width | Description |
 |-----------|------|-----------|-------|-------------|
@@ -403,9 +406,9 @@ uint32_t example1_ack(void)
 }
 ```
 
-`pbcc_gen` and `rvcc_gen` find the headers of the `generate:` entries of the calling core whose name
-starts with `gen_csr`. The read-modify-write is not atomic: protect it when an interrupt handler
-uses the same register.
+`pbcc_gen` and `rvcc_gen` find the headers of the `generate:` entries named `gen_csr` or
+`gen_csr_<name>`, see [Flow](rvcc_gen.md#flow). The read-modify-write is not atomic: protect it when
+an interrupt handler uses the same register.
 
 ## Source files
 

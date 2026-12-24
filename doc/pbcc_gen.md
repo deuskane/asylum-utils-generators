@@ -69,8 +69,11 @@ The CI image `asylum-env` has both tools and sets both variables.
 2. `picoasm` assembles the program and fills the ROM template: `<file>.vhd`.
 3. [gen_rom.py](rvcc_gen.md#gen_rompy) writes the package: `<file>_pkg.vhd`.
 
-- The C compiler finds the C headers of the register banks: every `generate:` entry of the calling
-  core whose name starts with `gen_csr` is an include directory.
+- The C compiler finds the C headers of the register banks: each directory of the FuseSoC
+  generator cache that comes from an entry named `gen_csr` or `gen_csr_<name>` is an include
+  directory, for every core and every version.
+- After a change of version of an IP, the compiler can take the old header, which is still in the
+  cache. Empty the cache with `make clean` or `fusesoc gen clean`, then build again.
 - The C file is compiled again when a header of its directory, or of an include directory, changes.
 - The C compiler has its own manual: [pbccv2_user_manual.pdf](pbccv2_user_manual.pdf).
 
@@ -82,6 +85,7 @@ The CI image `asylum-env` has both tools and sets both variables.
 |------|---------|
 | `<file>.vhd` | Entity `entity`: 1024 words of 18 bits, synchronous read. With the model `generic`, two architectures: `rtl` (`case` statement) and `rom` (array) |
 | `<file>_pkg.vhd` | Package `<entity>_pkg`: `<entity>_ADDR_WIDTH` (10), `<entity>_DATA_WIDTH` (18) and the component |
+| `<file>.psm`, `.hex`, `.log` | Assembler written by the C compiler (`type: c`), program as text, listing with the addresses. Only in the FuseSoC generator cache |
 
 The template `generic` uses `std_logic_unsigned`: GHDL needs `-fsynopsys`.
 

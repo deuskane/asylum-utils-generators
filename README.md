@@ -295,7 +295,7 @@ The testbenches [tools/regtool/sim/tb_regtool_&lt;interface&gt;.vhd](tools/regto
 - The Verilog and SystemVerilog outputs and the Python code have their own tests:
   [tests of regtool](tools/regtool/sim/README.md).
 
-Not simulated: the access models `rw1s`, `rw0s`, `rsw1c`, `rsw0c`, and `rw0c` with the software priority (synthesis checks only); `pbcc_gen` and `rvcc_gen` (used by the targets of PicoSoC). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
+Not simulated: the access models `rw1s`, `rw0s`, `rsw1c`, `rsw0c`, and `rw0c` with the software priority (synthesis checks only); the non-blocking accesses and the depth 0 of a FIFO; `enable`, `expr`, `alias_write` and shared addresses; `pbcc_gen` and `rvcc_gen` (used by the targets of PicoSoC). How to run the targets or a list of scenarios, and the CI: [verification flow](https://github.com/deuskane/asylum-project/blob/main/doc/verification.md).
 
 ## Dependencies and Related IPs
 

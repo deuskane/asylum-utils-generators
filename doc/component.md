@@ -38,12 +38,13 @@ packages of all the IPs.
 |----------|---------|-------------|
 | `package_name` | mandatory | Name of the package. The file is `<package_name>.vhd` |
 | `path`, `--vhdl_path` | current directory | VHDL file, or directory (without its sub-directories). `--vhdl_path` can be repeated |
-| `--package_path` | first source path | Directory of the package, or its `.vhd` file |
+| `--package_path` | first source path | Directory of the package, or its `.vhd` file. Mandatory when the first source path is a file |
 | `--file_filter` | none | Name, pattern (`"ft_*"`) or regular expression of the files to read |
 | `-a`, `--append` | off | Keeps the present declarations and adds only the new components |
 
 ## Rules
 
 - If the package does not exist, the script creates it.
-- If the package has no marks, the script adds them before its `end <package_name>;`.
+- If the package has no marks, the script adds them before its `end <package_name>;`. With
+  `end package <package_name>;`, it writes nothing and gives no message: add the marks by hand.
 - An entity is found when it ends with `end <name>;` or `end entity <name>;`.
