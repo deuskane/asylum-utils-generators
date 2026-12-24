@@ -56,8 +56,8 @@ python3 -m pytest tools/regtool --update-golden  # writes the outputs of the exa
 ```
 
 - The tests that need GHDL, iverilog or verilator are skipped when the tool is missing.
-- The tests of `sbi` and `pbi` read the packages of `asylum-utils-pkg`: next to this repository, or in
-  the directory of the variable `ASYLUM_UTILS_PKG_DIR`.
+- The tests of `sbi` and `pbi` read `sbi_pkg.vhd` and `pbi_pkg.vhd` of `asylum-utils-pkg`. When
+  `asylum-utils-pkg` is not next to this repository, set `ASYLUM_UTILS_PKG_DIR` to its `hdl/` directory.
 
 ## Mutants
 
