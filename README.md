@@ -42,7 +42,7 @@ documentation from one description.
 | `pbcc_gen` | `asylum:utils:generators` | 2.12.0 | Generator: ROM from a C or assembler program (8-bit PicoBlaze) | [doc/pbcc_gen.md](doc/pbcc_gen.md) |
 | `rvcc_gen` | `asylum:utils:generators` | 2.12.0 | Generator: ROM from a C or assembler program (RISC-V RV32I) | [doc/rvcc_gen.md](doc/rvcc_gen.md) |
 | `ghdl_synth` | `asylum:utils:ghdl_synth` | 1.0.0 | Script of the `lint_ghdl_synth_*` targets: checks that the RTL can be synthesized | [doc/ghdl_synth.md](doc/ghdl_synth.md) |
-| `yosys_synth` | `asylum:utils:yosys_synth` | 2.1.1 | Script of the `syn_*` targets: area and maximum frequency | [doc/yosys_synth.md](doc/yosys_synth.md) |
+| `yosys_synth` | `asylum:utils:yosys_synth` | 2.1.2 | Script of the `syn_*` targets: area and maximum frequency | [doc/yosys_synth.md](doc/yosys_synth.md) |
 | `component.py` | none | - | Script run by hand: component declarations of a VHDL package | [doc/component.md](doc/component.md) |
 
 > [!NOTE]

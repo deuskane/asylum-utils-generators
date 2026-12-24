@@ -50,6 +50,8 @@
 # 2026-12-19  1.4      mrosiere asic : best of N ABC scripts (--abc-scripts)
 # 2026-12-22  2.1      mrosiere --clock-int : maximum frequency of the internal
 #                               clock when the reports have it
+# 2026-12-24  2.2      mrosiere asic : the .sta of a toplevel without cell is
+#                               not read (it can have no path, so no figure)
 #-----------------------------------------------------------------------------
 
 import argparse
@@ -162,19 +164,18 @@ def summary_asic(toplevel, objective, scripts, nand2_area, clock, clock_int, tim
     :param timing: the .sta reports exist
     :return: dictionary with area_um2, kge (area in thousands of NAND2),
              cells, unknown_area (cell type : count of the cells not in the
-             liberty, missing from the area), fmax_mhz (None without timing),
-             clock (the clock of fmax_mhz : the internal one when the
-             reports have it), abc_script (the best) and scripts (script :
-             area_um2, fmax_mhz)
+             liberty, missing from the area), fmax_mhz (None without timing
+             or without cell), clock (the clock of fmax_mhz : the internal
+             one when the reports have it), abc_script (the best) and scripts
+             (script : area_um2, fmax_mhz)
     """
     stats   = {script : read_stat(f"{toplevel}_asic_{objective}_{script}.json", toplevel) for script in scripts}
+    timing  = timing and all(stat["num_cells"] > 0 for stat in stats.values())  # No cell : only wires, no frequency
     timings = {script : read_sta(f"{toplevel}_asic_{objective}_{script}.sta") if timing else (None, False) for script in scripts}
     figures = {script : {"area_um2" : round(stat.get("area", 0), 2),
                          "fmax_mhz" : timings[script][0]}
                for script, stat in stats.items()}
     internal = timing and all(is_int for _, is_int in timings.values())
-    if stats[scripts[0]]["num_cells"] == 0:  # No logic : a wire between two port registers
-        figures = {script : dict(figure, fmax_mhz=None) for script, figure in figures.items()}
     if objective == "area":
         best = min(scripts, key=lambda script : figures[script]["area_um2"])  # The first one on a tie
     else:

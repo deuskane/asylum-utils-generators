@@ -43,9 +43,11 @@ CAPI=2:
 #                               yosys_synth_ip.mk : variables of the IP
 # 2026-12-23  2.1.1    mrosiere asic : the ABC mappings in parallel
 #                               (ASIC_ABC_JOBS, 4 at the same time), same figures
+# 2026-12-24  2.1.2    mrosiere asic : a toplevel without any cell nor path (a
+#                               wire from the clock) no longer stops the summary
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:yosys_synth:2.1.1
+name       : asylum:utils:yosys_synth:2.1.2
 description: Yosys synthesis (area and Fmax, sky130 and ECP5) of the syn_* targets
 
 #=========================================
