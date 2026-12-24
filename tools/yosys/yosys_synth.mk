@@ -72,6 +72,8 @@
 # 2026-12-22  2.1      mrosiere SYN_CLOCK_INT : maximum frequency of an
 #                               internal clock of the toplevel ;
 #                               yosys_synth_ip.mk : variables of the IP
+# 2026-12-23  2.1.1    mrosiere asic : one Yosys run per ABC script and
+#                               objective, ASIC_ABC_JOBS at the same time
 #-----------------------------------------------------------------------------
 
 ifeq ($(ASIC_LIBERTY),)
@@ -146,8 +148,8 @@ YOSYS_IO           = read_verilog $(SYN_TOP).v; setattr -mod -set keep_hierarchy
 # asic : ABC is deterministic (no seed), but its result depends on the
 # structure of its input : a few gates of difference elsewhere in the design
 # can move the area by 3 % (mapping of the multiplexers of a register file).
-# The same netlist (design -save after dfflibmap) is mapped with each script
-# of ASIC_ABC_SCRIPTS (best of N) :
+# The same netlist (after dfflibmap) is mapped with each script of
+# ASIC_ABC_SCRIPTS (best of N) :
 #   default : the default script of abc -liberty (&nf : delay-oriented
 #             mapping, then area recovery under the delay found)
 #   nfr     : the same, delay constraint relaxed (&nf -R 1000 : area)
@@ -173,19 +175,24 @@ ASIC_FINISH_speed  = buffer;upsize;dnsize
 ASIC_DRIVER       ?= sky130_fd_sc_hd__buf_1
 ASIC_LOAD         ?= 0.0017
 ASIC_CONSTR        = $(TOPLEVEL)_asic.constr
-YOSYS_ABC_ALL      = design -save pre_abc; $(foreach o,area speed,$(foreach s,$(ASIC_ABC_SCRIPTS),design -load pre_abc; \
-                     abc -liberty $(ASIC_LIBERTY) -constr $(ASIC_CONSTR) -script +$(ASIC_ABC_$(s));$(ASIC_FINISH_$(o)); opt_clean; \
-                     stat -liberty $(ASIC_LIBERTY); tee -q -o $(TOPLEVEL)_asic_$(o)_$(s).json stat -json -liberty $(ASIC_LIBERTY); \
-                     write_verilog -noattr $(TOPLEVEL)_asic_$(o)_$(s).v;))
+# ABC uses one core : one Yosys run per script and objective (ASIC_RUNS),
+# ASIC_ABC_JOBS at the same time. 4 : the cores of a GitHub runner, within its
+# 16 GB (3.4 GB per run on a netlist of 100000 flip-flops).
+ASIC_ABC_JOBS     ?= 4
+ASIC_RUNS          = $(foreach o,area speed,$(foreach s,$(ASIC_ABC_SCRIPTS),$(TOPLEVEL)_asic_$(o)_$(s)))
 
 YOSYS_ASIC         = synth -flatten -top $(SYN_TOP)
 # The synthesis stops before the mapping of the flip-flops : yosys_ffbuf.py
 # puts one buffer on each flip-flop pin of the nets of more than
 # ASIC_FFBUF_FANOUT loads (ABC then buffers the nets that go to flip-flop
-# pins : resets, enables), a second Yosys run maps them.
+# pins : resets, enables), then the runs of ASIC_RUNS map it (YOSYS_MAP_asic :
+# $(1) the objective, $(2) the ABC script).
 ASIC_FFBUF_FANOUT ?= 10
 YOSYS_SYNTH_asic   = $(YOSYS_IO); $(YOSYS_ASIC) -run :coarse; $(YOSYS_PADS); $(YOSYS_ASIC) -run coarse:; write_json $(TOPLEVEL)_asic_ff.json
-YOSYS_MAP_asic     = read_json $(TOPLEVEL)_asic_ff.json; hierarchy -top $(SYN_TOP); dfflibmap -liberty $(ASIC_LIBERTY); $(YOSYS_ABC_ALL)
+YOSYS_MAP_asic     = read_json $(TOPLEVEL)_asic_ff.json; hierarchy -top $(SYN_TOP); dfflibmap -liberty $(ASIC_LIBERTY); \
+                     abc -liberty $(ASIC_LIBERTY) -constr $(ASIC_CONSTR) -script +$(ASIC_ABC_$(2));$(ASIC_FINISH_$(1)); opt_clean; \
+                     stat -liberty $(ASIC_LIBERTY); tee -q -o $(TOPLEVEL)_asic_$(1)_$(2).json stat -json -liberty $(ASIC_LIBERTY); \
+                     write_verilog -noattr $(TOPLEVEL)_asic_$(1)_$(2).v
 STA               ?= sta
 
 # Reference cell of the gate equivalent (kGE = area / area of 1000 NAND2)
@@ -247,7 +254,8 @@ yosys_io : $(TOPLEVEL)
 
 #--------------------------------------------------------
 # Flow asic : synthesis, one buffer per flip-flop pin, mapping (every ABC
-# script, both objectives), then the
+# script, both objectives : one script <run>.ys and one log <run>.log per
+# run, ASIC_ABC_JOBS in parallel), then the
 # maximum frequency of each netlist (one sta per netlist, in parallel) ;
 # no timing analysis without sta or without the clock port
 # (<toplevel>_asic.skip : the reason)
@@ -258,7 +266,8 @@ yosys_asic : yosys_io
 	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_asic.log \
 	  -p '$(YOSYS_GHDL); $(YOSYS_MEMWR); $(YOSYS_KEEP); $(YOSYS_SYNTH_asic)'
 	python3 yosys_ffbuf.py $(TOPLEVEL)_asic_ff.json --fanout $(ASIC_FFBUF_FANOUT)
-	$(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l $(TOPLEVEL)_asic_map.log -p '$(YOSYS_MAP_asic)'
+	$(foreach o,area speed,$(foreach s,$(ASIC_ABC_SCRIPTS),$(file >$(TOPLEVEL)_asic_$(o)_$(s).ys,$(call YOSYS_MAP_asic,$(o),$(s)))))
+	printf '%s\n' $(ASIC_RUNS) | xargs -P $(ASIC_ABC_JOBS) -I{} $(EDALIZE_LAUNCHER) $(YOSYS) -q $(YOSYS_NOWARN) -l {}.log -s {}.ys
 	@if [ -f $(SYN_TOP).skip ]; then \
 	  cp $(SYN_TOP).skip $(TOPLEVEL)_asic.skip; \
 	elif ! command -v $(STA) > /dev/null; then \
@@ -266,7 +275,7 @@ yosys_asic : yosys_io
 	  echo "yosys_synth : asic : $(STA) not found : no maximum frequency"; \
 	fi
 	if [ ! -f $(TOPLEVEL)_asic.skip ]; then \
-	  for netlist in $(foreach o,area speed,$(foreach s,$(ASIC_ABC_SCRIPTS),$(TOPLEVEL)_asic_$(o)_$(s))); do \
+	  for netlist in $(ASIC_RUNS); do \
 	    STA_LIBERTY=$(ASIC_LIBERTY) STA_NETLIST=$$netlist.v STA_TOP=$(SYN_TOP) STA_CLOCK=$(SYN_CLOCK) STA_CLOCK_INT=$(SYN_CLOCK_INT) \
 	      $(EDALIZE_LAUNCHER) $(STA) -no_splash -exit yosys_sta.tcl > $$netlist.sta 2>&1 & \
 	  done; wait; \
