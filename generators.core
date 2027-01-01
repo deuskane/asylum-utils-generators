@@ -71,9 +71,11 @@ CAPI=2:
 #                                              (library asylum_uvvm), local copy removed
 # 2026-12-04  2.12.0   mrosiere regtool      : priority of a same cycle write (hjson priority sw / hw,
 #                                              csr_reg generic PRIORITY), scenario priority
+# 2027-01-01  2.12.1   mrosiere regtool      : csr_reg with wait states, busy does not depend on sw_we_i / sw_re_i
+#                                              (no path from the cs of the bus to its ready)
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:generators:2.12.0
+name       : asylum:utils:generators:2.12.1
 description: A collection of useful generators
 
 #=========================================

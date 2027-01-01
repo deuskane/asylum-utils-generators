@@ -38,9 +38,9 @@ documentation from one description.
 
 | Tool | Core | Version | What it does | Reference |
 |------|------|---------|--------------|-----------|
-| `regtool` | `asylum:utils:generators` | 2.12.0 | Generator: register bank, C header and documentation from an hjson file | [doc/regtool.md](doc/regtool.md) |
-| `pbcc_gen` | `asylum:utils:generators` | 2.12.0 | Generator: ROM from a C or assembler program (8-bit PicoBlaze) | [doc/pbcc_gen.md](doc/pbcc_gen.md) |
-| `rvcc_gen` | `asylum:utils:generators` | 2.12.0 | Generator: ROM from a C or assembler program (RISC-V RV32I) | [doc/rvcc_gen.md](doc/rvcc_gen.md) |
+| `regtool` | `asylum:utils:generators` | 2.12.1 | Generator: register bank, C header and documentation from an hjson file | [doc/regtool.md](doc/regtool.md) |
+| `pbcc_gen` | `asylum:utils:generators` | 2.12.1 | Generator: ROM from a C or assembler program (8-bit PicoBlaze) | [doc/pbcc_gen.md](doc/pbcc_gen.md) |
+| `rvcc_gen` | `asylum:utils:generators` | 2.12.1 | Generator: ROM from a C or assembler program (RISC-V RV32I) | [doc/rvcc_gen.md](doc/rvcc_gen.md) |
 | `ghdl_synth` | `asylum:utils:ghdl_synth` | 1.0.0 | Script of the `lint_ghdl_synth_*` targets: checks that the RTL can be synthesized | [doc/ghdl_synth.md](doc/ghdl_synth.md) |
 | `yosys_synth` | `asylum:utils:yosys_synth` | 2.2.0 | Script of the `syn_*` targets: area and maximum frequency | [doc/yosys_synth.md](doc/yosys_synth.md) |
 | `component.py` | none | - | Script run by hand: component declarations of a VHDL package | [doc/component.md](doc/component.md) |
@@ -202,12 +202,12 @@ Each tool has its own parameters. The reference pages give their types and defau
 
 These figures are for the blocks of a register bank, one by one.
 
-**SkyWater sky130, version 2.12.0**
+**SkyWater sky130, version 2.12.1**
 
 | Rule | Description | Objective | Area (µm²) | kGE | Fmax (MHz) |
 |---|---|---|---|---|---|
 | `syn_csr_reg_rw` | `csr_reg`, `WIDTH = 8`, `MODEL = "rw"` | speed<br>area | 452<br>390 | 0.12<br>0.10 | 1023.5<br>900.6 |
-| `syn_csr_reg_rw_wait_state` | `csr_reg`, `WIDTH = 8`, `MODEL = "rw"`, `RD_WAIT_STATE = 2`, `WR_WAIT_STATE = 3` | speed<br>area | 706<br>628 | 0.19<br>0.17 | 905.8<br>693.4 |
+| `syn_csr_reg_rw_wait_state` | `csr_reg`, `WIDTH = 8`, `MODEL = "rw"`, `RD_WAIT_STATE = 2`, `WR_WAIT_STATE = 3` | speed<br>area | 713<br>631 | 0.19<br>0.17 | 905.8<br>686.1 |
 | `syn_csr_ext` | `csr_ext`, `WIDTH = 8` | speed<br>area | 0<br>0 | 0.00<br>0.00 | -<br>- |
 | `syn_csr_fifo_blocking` | `csr_fifo`, `WIDTH = 8`, `DEPTH_SW2HW = 4`, `DEPTH_HW2SW = 4`, `BLOCKING_READ = true` | speed<br>area | 3128<br>2970 | 0.83<br>0.79 | 628.2<br>441.6 |
 | `syn_csr_fifo_nonblocking` | `csr_fifo`, `WIDTH = 8`, `DEPTH_SW2HW = 2`, `DEPTH_HW2SW = 8`, `BLOCKING_WRITE = false` | speed<br>area | 3886<br>3486 | 1.03<br>0.93 | 563.9<br>410.7 |
@@ -216,12 +216,12 @@ These figures are for the blocks of a register bank, one by one.
 | `syn_apb2mem` | `apb2mem`, `ADDR_WIDTH = 8`, `DATA_WIDTH = 32` | speed<br>area | -<br>23 | -<br>0.01 | -<br>- |
 | `syn_axi4lite2mem` | `axi4lite2mem`, `ADDR_WIDTH = 8`, `DATA_WIDTH = 32` | speed<br>area | 3181<br>3077 | 0.85<br>0.82 | 619.1<br>423.4 |
 
-**Lattice ECP5, version 2.12.0**
+**Lattice ECP5, version 2.12.1**
 
 | Rule | Description | Objective | LUT4 | FF | CCU2C | LUTRAM | MUX | BRAM | DSP | Fmax (MHz) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `syn_csr_reg_rw` | `csr_reg`, `WIDTH = 8`, `MODEL = "rw"` | speed<br>area | 19<br>19 | 10<br>10 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 456.4<br>456.4 |
-| `syn_csr_reg_rw_wait_state` | `csr_reg`, `WIDTH = 8`, `MODEL = "rw"`, `RD_WAIT_STATE = 2`, `WR_WAIT_STATE = 3` | speed<br>area | 31<br>31 | 15<br>15 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 426.3<br>345.4 |
+| `syn_csr_reg_rw_wait_state` | `csr_reg`, `WIDTH = 8`, `MODEL = "rw"`, `RD_WAIT_STATE = 2`, `WR_WAIT_STATE = 3` | speed<br>area | 33<br>33 | 15<br>15 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 414.9<br>338.4 |
 | `syn_csr_ext` | `csr_ext`, `WIDTH = 8` | speed<br>area | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | 0<br>0 | -<br>- |
 | `syn_csr_fifo_blocking` | `csr_fifo`, `WIDTH = 8`, `DEPTH_SW2HW = 4`, `DEPTH_HW2SW = 4`, `BLOCKING_READ = true` | speed<br>area | 80<br>36 | 12<br>12 | 0<br>0 | 4<br>4 | 46<br>0 | 0<br>0 | 0<br>0 | 284.3<br>240.3 |
 | `syn_csr_fifo_nonblocking` | `csr_fifo`, `WIDTH = 8`, `DEPTH_SW2HW = 2`, `DEPTH_HW2SW = 8`, `BLOCKING_WRITE = false` | speed<br>area | 39<br>36 | 12<br>12 | 0<br>0 | 4<br>4 | 3<br>0 | 0<br>0 | 0<br>0 | 240.4<br>219.1 |

@@ -210,7 +210,7 @@ Verilog and SystemVerilog). `<DW>` is `width`.
 | `mem` | `cs_i`, `re_i`, `we_i` | in | 1 | Chip select, read, write |
 | | `addr_i`, `wdata_i` | in | `<AW>`, `<DW>` | Byte address, write data |
 | | `rdata_o` | out | `<DW>` | Read data, combinational |
-| | `busy_o` | out | 1 | 1: hold the access, it is not finished |
+| | `busy_o` | out | 1 | 1: hold the access, it is not finished. Means nothing out of an access |
 
 There is no `awprot` nor `arprot`.
 
@@ -292,7 +292,7 @@ In Verilog, `INIT` is 0 and `MODEL` is `"rw"` by default.
 | `sw_we_i`, `sw_wd_i` | in | Software write enable and data |
 | `sw_re_i` | in | Software read enable |
 | `sw_rd_o` | out | Value of the register |
-| `sw_rbusy_o`, `sw_wbusy_o` | out | 1: hold the read or the write (wait states) |
+| `sw_rbusy_o`, `sw_wbusy_o` | out | 1: hold the read or the write (wait states). Registers: also 1 out of an access, where it means nothing |
 | `hw_we_i`, `hw_wd_i` | in | Hardware write enable and data |
 | `hw_rd_o` | out | Value of the register |
 | `hw_sw_re_o`, `hw_sw_we_o` | out | Strobes of the software accesses |
