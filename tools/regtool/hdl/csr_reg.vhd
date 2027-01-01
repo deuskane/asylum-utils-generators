@@ -34,6 +34,8 @@
 -- 2026-11-16  1.2      mrosiere Add RD_WAIT_STATE / WR_WAIT_STATE (thermometer
 --                               shift register per direction)
 -- 2026-12-04  1.3      mrosiere Add PRIORITY ("sw" / "hw")
+-- 2027-01-01  1.4      mrosiere busy of the wait states does not depend on
+--                               sw_we_i / sw_re_i
 -------------------------------------------------------------------------------
 
 library ieee;
@@ -94,6 +96,8 @@ begin  -- architecture rtl
   -- One thermometer shift register per direction : bit i = '1' when the
   -- cycle i of the access is done. It is cleared after the last cycle
   -- (back to back accesses) or when the access is aborted.
+  -- busy comes from this register only (no path from the bus to its ready) :
+  -- it is also '1' out of an access, where the bus ignores it.
   -- WAIT_STATE = 0 : no register, no busy.
   gen_wr_wait: if WR_WAIT_STATE > 0
   generate
@@ -113,7 +117,7 @@ begin  -- architecture rtl
     end process;
 
     wr_first   <= sw_we_i and not wsr_r(0);
-    sw_wbusy_o <= sw_we_i and not wsr_r(WR_WAIT_STATE-1);
+    sw_wbusy_o <= not wsr_r(WR_WAIT_STATE-1);
   end generate gen_wr_wait;
 
   gen_wr_wait_b: if WR_WAIT_STATE = 0
@@ -140,7 +144,7 @@ begin  -- architecture rtl
     end process;
 
     rd_last    <= sw_re_i and     rsr_r(RD_WAIT_STATE-1);
-    sw_rbusy_o <= sw_re_i and not rsr_r(RD_WAIT_STATE-1);
+    sw_rbusy_o <= not rsr_r(RD_WAIT_STATE-1);
   end generate gen_rd_wait;
 
   gen_rd_wait_b: if RD_WAIT_STATE = 0

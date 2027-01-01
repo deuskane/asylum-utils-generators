@@ -33,6 +33,8 @@
 // 2026-11-16  1.1      mrosiere Add RD_WAIT_STATE / WR_WAIT_STATE (thermometer
 //                               shift register per direction)
 // 2026-12-04  1.2      mrosiere Add PRIORITY ("sw" / "hw")
+// 2027-01-01  1.3      mrosiere busy of the wait states does not depend on
+//                               sw_we_i / sw_re_i
 //-----------------------------------------------------------------------------
 
 module csr_reg
@@ -80,6 +82,8 @@ module csr_reg
   // One thermometer shift register per direction : bit i = 1 when the
   // cycle i of the access is done. It is cleared after the last cycle
   // (back to back accesses) or when the access is aborted.
+  // busy comes from this register only (no path from the bus to its ready) :
+  // it is also 1 out of an access, where the bus ignores it.
   // WAIT_STATE = 0 : no register, no busy.
   generate
     if (WR_WAIT_STATE > 0)
@@ -98,7 +102,7 @@ module csr_reg
             wsr_r <= WSR_ZERO;
 
         assign wr_first   = sw_we_i & ~wsr_r[0];
-        assign sw_wbusy_o = sw_we_i & ~wsr_r[WR_WAIT_STATE-1];
+        assign sw_wbusy_o = ~wsr_r[WR_WAIT_STATE-1];
       end
     else
       begin : gen_wr_wait_b
@@ -122,7 +126,7 @@ module csr_reg
             rsr_r <= RSR_ZERO;
 
         assign rd_last    = sw_re_i &  rsr_r[RD_WAIT_STATE-1];
-        assign sw_rbusy_o = sw_re_i & ~rsr_r[RD_WAIT_STATE-1];
+        assign sw_rbusy_o = ~rsr_r[RD_WAIT_STATE-1];
       end
     else
       begin : gen_rd_wait_b
