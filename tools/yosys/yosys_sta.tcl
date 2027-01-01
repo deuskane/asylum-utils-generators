@@ -9,7 +9,8 @@
 #              fusesoc work_root : sta -no_splash -exit yosys_sta.tcl, with
 #              the environment variables
 #              - STA_LIBERTY : liberty file of the netlist
-#              - STA_NETLIST : Verilog netlist written by Yosys
+#              - STA_NETLIST : Verilog netlists written by Yosys (the
+#                              toplevel, then the memories synthesized alone)
 #              - STA_TOP     : toplevel of the netlist (<toplevel>_io)
 #              - STA_CLOCK   : clock port (the clock of the port registers)
 #              - STA_CLOCK_INT : internal clock (optional) : a net of the
@@ -35,10 +36,13 @@
 # Date        Version  Author   Description
 # 2026-12-21  1.0      mrosiere Created
 # 2026-12-22  1.1      mrosiere STA_CLOCK_INT : internal clock
+# 2027-01-01  1.2      mrosiere STA_NETLIST : several netlists
 #-----------------------------------------------------------------------------
 
 read_liberty $::env(STA_LIBERTY)
-read_verilog $::env(STA_NETLIST)
+foreach netlist $::env(STA_NETLIST) {
+  read_verilog $netlist
+}
 link_design  $::env(STA_TOP)
 
 # The period does not matter : the minimum period is computed from the paths
