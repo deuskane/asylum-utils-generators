@@ -73,9 +73,10 @@ CAPI=2:
 #                                              csr_reg generic PRIORITY), scenario priority
 # 2027-01-01  2.12.1   mrosiere regtool      : csr_reg with wait states, busy does not depend on sw_we_i / sw_re_i
 #                                              (no path from the cs of the bus to its ready)
+# 2027-01-01  2.13.0   mrosiere rvcc         : start_file, link_file (start code and linker script of the calling core)
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:generators:2.12.1
+name       : asylum:utils:generators:2.13.0
 description: A collection of useful generators
 
 #=========================================
@@ -160,6 +161,14 @@ generators:
         stack_size   : (Optional)
                        Stack size in bytes, reserved in the RAM by link.ld
                        Default     : 128
+
+        start_file   : (Optional)
+                       Start code, relative to the calling core
+                       Default     : start.S of the generator
+
+        link_file    : (Optional)
+                       Linker script, relative to the calling core
+                       Default     : link.ld of the generator
 
         logical_name : (Optional)
                        Default : work
