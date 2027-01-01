@@ -74,6 +74,8 @@ CI image sets it. The other variables have a default value:
 | `SYN_CLOCK_INT` | empty | Net of an [internal clock](#internal-clock) |
 | `ASIC_ABC_SCRIPTS` | `default nfr amap amap2` | ABC scripts to try, see [Flow](#flow) |
 | `ASIC_ABC_JOBS` | `4` | Number of ABC mappings at the same time. A big design takes several GB of memory for each one |
+| `ASIC_MEM_SPLIT` | `1` | `1`: each [big memory](#big-memories) is synthesized alone. `0`: the design is synthesized in one piece |
+| `ASIC_MEM_BITS` | `4096` | Smallest size of a big memory, in bits |
 | `ASIC_FFBUF_FANOUT` | `10` | A net with more loads gets one buffer per flip-flop pin |
 | `ASIC_DRIVER` | `sky130_fd_sc_hd__buf_1` | Cell that drives the inputs, for ABC |
 | `ASIC_LOAD` | `0.0017` | Load of the outputs, in pF, for ABC |
@@ -85,8 +87,9 @@ CI image sets it. The other variables have a default value:
 | `ECP5_SEEDS` | `1 2 3 4` | Seeds of the placer, one place and route each |
 | `YOSYS`, `STA`, `NEXTPNR_ECP5` | `yosys -m ghdl`, `sta`, `nextpnr-ecp5` | Commands |
 
-To change a variable for one run, set it in the environment. To change it for every run of an IP,
-put it in a file of the IP, copied as `yosys_synth_ip.mk`:
+To change a variable for one run, give it to `make` (`make syn_default ASIC_MEM_SPLIT=0`) or set it
+in the environment. To change it for every run of an IP, put it in a file of the IP, copied as
+`yosys_synth_ip.mk`:
 
 ```yaml
   syn_yosys:
@@ -101,8 +104,9 @@ put it in a file of the IP, copied as `yosys_synth_ip.mk`:
 1. **Registers on the ports.** [yosys_io.py](../tools/yosys/yosys_io.py) writes `<toplevel>_io`:
    the top level with one register on each input and each output. The top level stays a separate
    module, so its cells are counted alone.
-2. **sky130.** Yosys synthesizes the design once. Then each ABC script maps it for each objective
-   (8 mappings), and OpenSTA gives the Fmax of each netlist. The best netlist is the result.
+2. **sky130.** Yosys synthesizes the design once, and each [big memory](#big-memories) alone. Then
+   each ABC script maps the design for each objective (8 mappings), and OpenSTA gives the Fmax of
+   each netlist. The best netlist is the result.
 3. **ECP5.** Yosys maps the design for each objective, then `nextpnr-ecp5` runs once per seed
    (8 runs in parallel). The highest Fmax is the result.
 4. **Summary.** [yosys_synth.py](../tools/yosys/yosys_synth.py) reads the reports and writes the
@@ -137,6 +141,27 @@ internal net: the Fmax is the one of this clock, and the result shows it:
 
 - The paths between the two clocks are not timed.
 - If the design does not make this clock in one configuration, the Fmax is the one of `SYN_CLOCK`.
+
+### Big memories
+
+There is no SRAM macro: in sky130, a memory becomes flip-flops. The flow synthesizes each memory of
+at least `ASIC_MEM_BITS` bits alone ([yosys_mem.py](../tools/yosys/yosys_mem.py) finds them), then
+the top level around it, where the memory is a black box. The big memory is mapped once per
+objective, not by each ABC script, and the result gives the area of the logic and of the memories:
+
+```
+yosys_synth : asic area  : logic 149.411 kGE, memories 935.315 kGE : hwla_ram_Brtl_Lasylum_90_1024 x1 (92160 bits, 935.315 kGE each)
+```
+
+- OpenSTA reads the netlists of the top level and of the memories: the paths through a memory are
+  timed.
+- Yosys does not optimize the logic across the ports of the memory. For example, a data bit that is
+  always 0 keeps its flip-flops. With `ASIC_MEM_SPLIT=0`, Yosys removes them.
+- The unit is the VHDL entity that holds the memory. Put the memory in its own entity, as the ones of
+  [asylum-component-ram](https://github.com/deuskane/asylum-component-ram).
+- A top level that is itself a memory is synthesized in one piece. A ROM is logic: it stays in the
+  top level.
+- ECP5 is not concerned: a big memory is block RAM.
 
 ### Memory written on two clocks
 
@@ -173,9 +198,11 @@ In the build directory of the target. `<obj>` is `area` or `speed`.
 |------|---------|
 | `<toplevel>_syn.json` | Summary: figures of each objective, result of each ABC script and of each seed |
 | `<toplevel>_io.v` | Top level with its port registers |
+| `<toplevel>_mem.txt` | Big memories synthesized alone: module, number of bits |
 | `<toplevel>_asic.log`, `<toplevel>_ecp5.log` | Yosys logs |
 | `<toplevel>_asic_<obj>_<script>.v`, `.json`, `.sta` | Netlist, cells, timing report with the critical path |
 | `<toplevel>_asic_<obj>_<script>.ys`, `.log` | Yosys script of the mapping, log |
+| `<toplevel>_asic_<module>.log`, `<toplevel>_asic_<obj>_<module>.*` | The same files for a big memory |
 | `<toplevel>_ecp5_<obj>.json`, `<toplevel>_ecp5_<obj>_netlist.json` | Cells, netlist |
 | `<toplevel>_ecp5_<obj>_seed<n>.log` | Log of `nextpnr-ecp5` with the critical path |
 
@@ -190,6 +217,7 @@ its own name.
 | [yosys_synth.sh](../tools/yosys/yosys_synth.sh) | Hook: adds `yosys_synth.mk` to the `Makefile` |
 | [yosys_synth.mk](../tools/yosys/yosys_synth.mk) | Flow and variables |
 | [yosys_io.py](../tools/yosys/yosys_io.py) | Registers on the ports |
+| [yosys_mem.py](../tools/yosys/yosys_mem.py) | List of the big memories |
 | [yosys_ffbuf.py](../tools/yosys/yosys_ffbuf.py) | Buffers on the flip-flop pins |
 | [yosys_sta.tcl](../tools/yosys/yosys_sta.tcl) | OpenSTA script |
 | [yosys_synth.py](../tools/yosys/yosys_synth.py) | Summary |

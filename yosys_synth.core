@@ -45,9 +45,12 @@ CAPI=2:
 #                               (ASIC_ABC_JOBS, 4 at the same time), same figures
 # 2026-12-24  2.1.2    mrosiere asic : a toplevel without any cell nor path (a
 #                               wire from the clock) no longer stops the summary
+# 2027-01-01  2.2.0    mrosiere asic : the big memories synthesized alone
+#                               (yosys_mem.py), the area of the logic and of the
+#                               memories apart ; ASIC_MEM_SPLIT = 0 : as before
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:yosys_synth:2.1.2
+name       : asylum:utils:yosys_synth:2.2.0
 description: Yosys synthesis (area and Fmax, sky130 and ECP5) of the syn_* targets
 
 #=========================================
@@ -62,6 +65,7 @@ filesets:
       - tools/yosys/yosys_synth.mk : {file_type : user, copyto : yosys_synth.mk}
       - tools/yosys/yosys_synth.py : {file_type : user, copyto : yosys_synth.py}
       - tools/yosys/yosys_io.py    : {file_type : user, copyto : yosys_io.py}
+      - tools/yosys/yosys_mem.py   : {file_type : user, copyto : yosys_mem.py}
       - tools/yosys/yosys_ffbuf.py : {file_type : user, copyto : yosys_ffbuf.py}
       - tools/yosys/yosys_sta.tcl  : {file_type : user, copyto : yosys_sta.tcl}
     file_type : user

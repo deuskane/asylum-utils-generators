@@ -23,7 +23,11 @@
 #                       liberty, e.g. a $mem_v2 that could not become
 #                       flip-flops) are listed : their area is missing from
 #                       the figure (the $_TBUF_ of the pads have no area by
-#                       design)
+#                       design). The big memories synthesized alone
+#                       (<toplevel>_mem.txt, yosys_mem.py) are black boxes in
+#                       the toplevel : the area and the cells of each instance
+#                       (<toplevel>_asic_<objective>_<module>.json) are added,
+#                       and the area of the logic is also given alone
 #              - ecp5 : <toplevel>_ecp5_<objective>.json (stat -json) : the
 #                       ECP5 cells ; <toplevel>_ecp5_<objective>_seed<seed>.log
 #                       (nextpnr-ecp5) : maximum frequency of the clock after
@@ -52,6 +56,8 @@
 #                               clock when the reports have it
 # 2026-12-24  2.2      mrosiere asic : the .sta of a toplevel without cell is
 #                               not read (it can have no path, so no figure)
+# 2027-01-01  2.3      mrosiere asic : memories synthesized alone added, area of
+#                               the logic and of the memories apart
 #-----------------------------------------------------------------------------
 
 import argparse
@@ -97,6 +103,42 @@ def read_stat(path, module):
             return stat
 
     raise KeyError(f"{path} : no module {module}")
+
+#--------------------------------------------
+#--------------------------------------------
+def read_memories(toplevel):
+    """
+    Big memories synthesized alone (<toplevel>_mem.txt of yosys_mem.py).
+
+    :return: dictionary module : bits
+    """
+    with open(f"{toplevel}_mem.txt") as file:
+        return {name : int(bits) for name, bits in (line.split() for line in file)}
+
+#--------------------------------------------
+#--------------------------------------------
+def add_memories(toplevel, objective, stat, memories):
+    """
+    Add the memories synthesized alone to the statistics of the toplevel,
+    where each instance is a cell without area.
+
+    :param stat: statistics of the toplevel (changed in place : num_cells,
+                 num_cells_by_type, area)
+    :param memories: module : bits (read_memories)
+    :return: dictionary module : count, bits, area_um2 (of one instance)
+    """
+    found = {}
+    for name, bits in memories.items():
+        count = stat["num_cells_by_type"].pop(name, 0)
+        if count == 0:
+            continue
+        memory = read_stat(f"{toplevel}_asic_{objective}_{name}.json", name)
+        stat["num_cells"] += count * (memory["num_cells"] - 1)
+        stat["area"]       = stat.get("area", 0) + count * memory.get("area", 0)
+        for cell, number in memory["num_cells_by_type"].items():
+            stat["num_cells_by_type"][cell] = stat["num_cells_by_type"].get(cell, 0) + count * number
+        found[name] = {"count" : count, "bits" : bits, "area_um2" : round(memory.get("area", 0), 2)}
+    return found
 
 #--------------------------------------------
 #--------------------------------------------
@@ -166,10 +208,13 @@ def summary_asic(toplevel, objective, scripts, nand2_area, clock, clock_int, tim
              cells, unknown_area (cell type : count of the cells not in the
              liberty, missing from the area), fmax_mhz (None without timing
              or without cell), clock (the clock of fmax_mhz : the internal
-             one when the reports have it), abc_script (the best) and scripts
-             (script : area_um2, fmax_mhz)
+             one when the reports have it), abc_script (the best), scripts
+             (script : area_um2, fmax_mhz), logic_kge (the area without the
+             memories synthesized alone) and memories (add_memories)
     """
     stats   = {script : read_stat(f"{toplevel}_asic_{objective}_{script}.json", toplevel) for script in scripts}
+    bits     = read_memories(toplevel)
+    memories = [add_memories(toplevel, objective, stat, bits) for stat in stats.values()][0]  # The same for every script
     timing  = timing and all(stat["num_cells"] > 0 for stat in stats.values())  # No cell : only wires, no frequency
     timings = {script : read_sta(f"{toplevel}_asic_{objective}_{script}.sta") if timing else (None, False) for script in scripts}
     figures = {script : {"area_um2" : round(stat.get("area", 0), 2),
@@ -193,7 +238,9 @@ def summary_asic(toplevel, objective, scripts, nand2_area, clock, clock_int, tim
             "fmax_mhz"     : figures[best]["fmax_mhz"],
             "clock"        : clock_int if internal else clock,
             "abc_script"   : best,
-            "scripts"      : figures}
+            "scripts"      : figures,
+            "logic_kge"    : round((area - sum(mem["count"] * mem["area_um2"] for mem in memories.values())) / nand2_area / 1000, 3),
+            "memories"     : memories}
 
 #--------------------------------------------
 #--------------------------------------------
@@ -324,6 +371,10 @@ def main():
                     best = f"ABC script {result['abc_script']}"
                 print(f"{label} {result['area_um2']:g} um2, {result['kge']:.3f} kGE, {result['cells']} cells, {fmax_text(result, clock_int)} "
                       f"({liberty}, {best})")
+                if result["memories"]:
+                    cells = ", ".join(f"{name} x{mem['count']} ({mem['bits']} bits, {mem['area_um2'] / nand2 / 1000:.3f} kGE each)"
+                                      for name, mem in result["memories"].items())
+                    print(f"{label} logic {result['logic_kge']:.3f} kGE, memories {result['kge'] - result['logic_kge']:.3f} kGE : {cells}")
                 if result["unknown_area"]:
                     cells = ", ".join(f"{cell} x{count}" for cell, count in sorted(result["unknown_area"].items()))
                     print(f"{label} WARNING : cells of unknown area, not in the area above : {cells}")
