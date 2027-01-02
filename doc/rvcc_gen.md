@@ -79,12 +79,11 @@ The flow also needs `hexdump`. The CI image `asylum-env` has all these tools.
 
 - The main options are `-march=rv32i_zicsr -mabi=ilp32 -Os -ffreestanding -nostdlib`. An old
   compiler that does not know `_zicsr` gets `-march=rv32i`. There is no standard library.
-- The compiler finds the C headers of the register banks: each directory of the FuseSoC
-  generator cache that comes from an entry named `gen_csr` or `gen_csr_<name>` is an include
-  directory, for every core and every version.
-- After a change of version of an IP, the compiler can take the old header, which is still in the
-  cache. Empty the cache with `make clean` or `fusesoc gen clean`, then build again.
-- The program is compiled again when a header that it includes changes.
+- The compiler finds the C headers of the register banks: the directories of the FuseSoC
+  generator cache that come from an entry named `gen_csr` or `gen_csr_<name>` are include
+  directories. The cache keeps every version of an IP: only the one of the design is used
+  ([csr_headers.py](../generators/csr_headers.py)).
+- The program is compiled again when a header that it includes, or a parameter, changes.
 
 ## Memory map and start code
 
