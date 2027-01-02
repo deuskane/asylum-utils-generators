@@ -38,9 +38,9 @@ documentation from one description.
 
 | Tool | Core | Version | What it does | Reference |
 |------|------|---------|--------------|-----------|
-| `regtool` | `asylum:utils:generators` | 2.12.1 | Generator: register bank, C header and documentation from an hjson file | [doc/regtool.md](doc/regtool.md) |
-| `pbcc_gen` | `asylum:utils:generators` | 2.12.1 | Generator: ROM from a C or assembler program (8-bit PicoBlaze) | [doc/pbcc_gen.md](doc/pbcc_gen.md) |
-| `rvcc_gen` | `asylum:utils:generators` | 2.12.1 | Generator: ROM from a C or assembler program (RISC-V RV32I) | [doc/rvcc_gen.md](doc/rvcc_gen.md) |
+| `regtool` | `asylum:utils:generators` | 2.13.0 | Generator: register bank, C header and documentation from an hjson file | [doc/regtool.md](doc/regtool.md) |
+| `pbcc_gen` | `asylum:utils:generators` | 2.13.0 | Generator: ROM from a C or assembler program (8-bit PicoBlaze) | [doc/pbcc_gen.md](doc/pbcc_gen.md) |
+| `rvcc_gen` | `asylum:utils:generators` | 2.13.0 | Generator: ROM from a C or assembler program (RISC-V RV32I) | [doc/rvcc_gen.md](doc/rvcc_gen.md) |
 | `ghdl_synth` | `asylum:utils:ghdl_synth` | 1.0.0 | Script of the `lint_ghdl_synth_*` targets: checks that the RTL can be synthesized | [doc/ghdl_synth.md](doc/ghdl_synth.md) |
 | `yosys_synth` | `asylum:utils:yosys_synth` | 2.2.0 | Script of the `syn_*` targets: area and maximum frequency | [doc/yosys_synth.md](doc/yosys_synth.md) |
 | `component.py` | none | - | Script run by hand: component declarations of a VHDL package | [doc/component.md](doc/component.md) |

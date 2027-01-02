@@ -52,6 +52,8 @@ use     asylum.ROM_user_pkg.all;
 | `model` | string | `generic` | ROM template: use `generic` (VHDL without vendor cell) |
 | `addr_width` | integer | `10` | Address width of the ROM: 2<sup>`addr_width`</sup> words of 32 bits. At least 1 |
 | `stack_size` | integer | `128` | Bytes of RAM reserved for the stack |
+| `start_file` | string | [start.S](../generators/rvcc/templates/start.S) | Start code, relative to the calling core |
+| `link_file` | string | [link.ld](../generators/rvcc/templates/link.ld) | Linker script, relative to the calling core: another memory map |
 | `cflags` | string | empty | More options of the compiler. A relative `-I` path starts at the calling core |
 | `logical_name` | string | none (`work`) | VHDL library of the outputs |
 
@@ -85,6 +87,8 @@ The flow also needs `hexdump`. The CI image `asylum-env` has all these tools.
 - The program is compiled again when a header that it includes changes.
 
 ## Memory map and start code
+
+This is the map of the default `start_file` and `link_file`.
 
 | Region | Address | Size | Content |
 |--------|---------|------|---------|

@@ -115,8 +115,9 @@ class rvcc(Generator):
         
         # Paths for template files
         template_dir = Path(__file__).parent / "templates"
-        start_s_template = template_dir / "start.S"
-        link_ld_template = template_dir / "link.ld"
+        # (start_file, link_file : files of the calling core instead of the templates)
+        start_s_template = Path(self.files_root) / self.config["start_file"] if "start_file" in self.config else template_dir / "start.S"
+        link_ld_template = Path(self.files_root) / self.config["link_file"]  if "link_file"  in self.config else template_dir / "link.ld"
 
         # Copy start.S and link.ld to the current working directory
         # These files are always needed for C/S compilation
