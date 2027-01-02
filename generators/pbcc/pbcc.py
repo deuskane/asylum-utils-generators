@@ -16,6 +16,7 @@
 #-----------------------------------------------------------------------------
 
 import os
+import sys
 import fcntl
 
 from   fusesoc.capi2.generator import Generator
@@ -25,6 +26,9 @@ from   pathlib                 import Path
 from   jinja2                  import Environment, FileSystemLoader
 import logging
 from   contextlib              import contextmanager
+
+sys.path.append(str(Path(__file__).parent.parent))
+from   csr_headers             import csr_include_dirs
 
 class AlignedFormatter(logging.Formatter):
     def format(self, record):
@@ -184,6 +188,7 @@ class pbcc(Generator):
             "rom_pkg_vhd"   : gen_rom_home / "ROM" / "pkg" / "ROM_pkg.vhd",
             "hex2vhd_tool"  : gen_rom_home / "gen_rom.py",
             "cflags"        : cflags       ,
+            "csr_include_dirs" : csr_include_dirs(), # Headers of the register banks (regtool)
             "file_in"       : file_in      
         }
         
@@ -197,9 +202,10 @@ class pbcc(Generator):
         # Rendu du Makefile
         makefile_content = template.render(config)
         
-        # Écriture dans un fichier Makefile
-        with open('Makefile', 'w') as f:
-            f.write(makefile_content)
+        # Write only on change: the C file is compiled again after a change of the Makefile (parameters)
+        if not Path('Makefile').exists() or Path('Makefile').read_text() != makefile_content:
+            with open('Makefile', 'w') as f:
+                f.write(makefile_content)
             
         try:
             Launcher("make").run()
