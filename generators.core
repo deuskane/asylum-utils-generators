@@ -74,9 +74,10 @@ CAPI=2:
 # 2027-01-01  2.12.1   mrosiere regtool      : csr_reg with wait states, busy does not depend on sw_we_i / sw_re_i
 #                                              (no path from the cs of the bus to its ready)
 # 2027-01-01  2.13.0   mrosiere rvcc         : start_file, link_file (start code and linker script of the calling core)
+# 2027-01-02  2.13.1   mrosiere pbcc/rvcc    : headers of the version of each IP in use, not of every version of the cache
 #-----------------------------------------------------------------------------
 
-name       : asylum:utils:generators:2.13.0
+name       : asylum:utils:generators:2.13.1
 description: A collection of useful generators
 
 #=========================================

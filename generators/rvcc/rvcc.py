@@ -23,6 +23,9 @@ from   jinja2                  import Environment, FileSystemLoader
 import logging
 from   contextlib              import contextmanager
 
+sys.path.append(str(Path(__file__).parent.parent))
+from   csr_headers             import csr_include_dirs
+
 class AlignedFormatter(logging.Formatter):
     def format(self, record):
         record.levelname = f"[{record.levelname:<8}]"
@@ -187,6 +190,7 @@ class rvcc(Generator):
             "rom_addr_width"      : rom_addr_width, # ROM address width (in 32-bit words)
             "rom_size"            : 4 << rom_addr_width, # ROM size in bytes (used by link.ld)
             "cflags"              : " ".join(cflags_list),
+            "csr_include_dirs"    : csr_include_dirs(), # Headers of the register banks (regtool)
             "stack_size"          : self.config.get("stack_size", 128), # Default stack size is 128byte
             "start_s_file"        : "start.S", # Name of the copied start.S
             "link_ld_file"        : "link.ld"  # Name of the copied link.ld

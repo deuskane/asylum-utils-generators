@@ -69,12 +69,12 @@ The CI image `asylum-env` has both tools and sets both variables.
 2. `picoasm` assembles the program and fills the ROM template: `<file>.vhd`.
 3. [gen_rom.py](rvcc_gen.md#gen_rompy) writes the package: `<file>_pkg.vhd`.
 
-- The C compiler finds the C headers of the register banks: each directory of the FuseSoC
-  generator cache that comes from an entry named `gen_csr` or `gen_csr_<name>` is an include
-  directory, for every core and every version.
-- After a change of version of an IP, the compiler can take the old header, which is still in the
-  cache. Empty the cache with `make clean` or `fusesoc gen clean`, then build again.
-- The C file is compiled again when a header of its directory, or of an include directory, changes.
+- The C compiler finds the C headers of the register banks: the directories of the FuseSoC
+  generator cache that come from an entry named `gen_csr` or `gen_csr_<name>` are include
+  directories. The cache keeps every version of an IP: only the one of the design is used
+  ([csr_headers.py](../generators/csr_headers.py)).
+- The C file is compiled again when a parameter, a header of its directory or a header of an include
+  directory changes.
 - The C compiler has its own manual: [pbccv2_user_manual.pdf](pbccv2_user_manual.pdf).
 
 ## Outputs
